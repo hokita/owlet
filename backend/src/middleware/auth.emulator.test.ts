@@ -46,6 +46,24 @@ async function signedInUser(
   return { localId, idToken }
 }
 
+function expiredEmulatorToken(uid: string, email: string): string {
+  const now = Math.floor(Date.now() / 1000)
+  const encode = (part: object) => Buffer.from(JSON.stringify(part)).toString('base64url')
+  const header = encode({ alg: 'none', typ: 'JWT' })
+  const payload = encode({
+    iss: `https://securetoken.google.com/${PROJECT_ID}`,
+    aud: PROJECT_ID,
+    sub: uid,
+    user_id: uid,
+    email,
+    email_verified: true,
+    auth_time: now,
+    iat: now - 7200,
+    exp: now - 3600,
+  })
+  return `${header}.${payload}.`
+}
+
 beforeAll(() => {
   process.env.FIREBASE_PROJECT_ID = PROJECT_ID
   initFirebase()
@@ -81,6 +99,14 @@ describe('verifyIdToken against the Auth emulator', () => {
       code: 'auth/argument-error',
     })
   })
+
+  it('rejects an expired token with auth/id-token-expired', async () => {
+    const { localId } = await signedInUser('allowed@example.com', true)
+
+    await expect(
+      getAuth().verifyIdToken(expiredEmulatorToken(localId, 'allowed@example.com'))
+    ).rejects.toMatchObject({ code: 'auth/id-token-expired' })
+  })
 })
 
 describe('authMiddleware against the Auth emulator', () => {
@@ -109,6 +135,17 @@ describe('authMiddleware against the Auth emulator', () => {
 
     expect(res.status).toBe(401)
     expect(res.body).toEqual({ error: 'Unauthorized' })
+  })
+
+  it('rejects an expired token from an allowed user', async () => {
+    const { localId } = await signedInUser('allowed@example.com', true)
+
+    const res = await request(app)
+      .get('/t')
+      .set('Authorization', `Bearer ${expiredEmulatorToken(localId, 'allowed@example.com')}`)
+
+    expect(res.status).toBe(401)
+    expect(res.body).toEqual({ error: 'Invalid token' })
   })
 
   it('rejects a malformed token', async () => {
