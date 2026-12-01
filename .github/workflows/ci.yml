@@ -95,6 +95,10 @@ jobs:
         working-directory: e2e
         run: npm ci
 
+      - name: Backend emulator tests
+        working-directory: backend
+        run: npm run test:emulator
+
       - name: Install Playwright browsers
         working-directory: e2e
         run: npx playwright install --with-deps chromium
