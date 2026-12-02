@@ -1,7 +1,6 @@
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import type { YearMonth } from './month'
-import { currentMonth, monthPath } from './month'
 
 const { mockOnAuthStateChanged } = vi.hoisted(() => ({
   mockOnAuthStateChanged: vi.fn(),
@@ -23,6 +22,7 @@ vi.mock('./pages/MonthPage', () => ({
     <div>
       month page {month.year}-{month.month}
       <button onClick={() => onNavigate({ year: 2027, month: 1 })}>go</button>
+      <input aria-label="draft" />
     </div>
   ),
 }))
@@ -34,11 +34,20 @@ function signedIn() {
   })
 }
 
+const NOV_30 = new Date('2026-11-30T12:00:00+09:00')
+const DEC_02 = new Date('2026-12-02T12:00:00+09:00')
+
 import App from './App'
 
 describe('App', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(DEC_02)
     window.history.replaceState(null, '', '/')
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('renders nothing while auth state is unknown', () => {
@@ -56,19 +65,34 @@ describe('App', () => {
     expect(screen.getByText('login page')).toBeInTheDocument()
   })
 
-  it('redirects / to the current month', () => {
+  it('shows the current month at / and keeps the path /', () => {
     signedIn()
     render(<App />)
-    const now = currentMonth()
-    expect(window.location.pathname).toBe(monthPath(now))
-    expect(screen.getByText(`month page ${now.year}-${now.month}`)).toBeInTheDocument()
+    expect(screen.getByText('month page 2026-12')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
   })
 
-  it('redirects an unknown path to the current month', () => {
+  it('shows the current month for an unknown path and replaces it with /', () => {
     window.history.replaceState(null, '', '/2026/13')
     signedIn()
     render(<App />)
-    expect(window.location.pathname).toBe(monthPath(currentMonth()))
+    expect(screen.getByText('month page 2026-12')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('shows the current month when going back to / after the month changed', () => {
+    vi.setSystemTime(NOV_30)
+    signedIn()
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'go' }))
+    expect(window.location.pathname).toBe('/2027/1')
+    vi.setSystemTime(DEC_02)
+    act(() => {
+      window.history.replaceState(null, '', '/')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(screen.getByText('month page 2026-12')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
   })
 
   it('shows the month in the URL', () => {

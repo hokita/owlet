@@ -8,7 +8,7 @@ test('lands on the current month after signing in', async ({ page }) => {
   const now = new Date()
   const title = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
-  await expect(page).toHaveURL(`/${now.getFullYear()}/${now.getMonth() + 1}`)
+  await expect(page).toHaveURL('/')
 })
 
 test('adds notes of each type and deletes one', async ({ page }) => {
