@@ -8,6 +8,7 @@ import {
   monthPath,
   parseMonthInput,
   parseMonthPath,
+  sameMonth,
   shiftMonth,
   toMonthInput,
 } from './month'
@@ -88,5 +89,13 @@ describe('MONTH_INPUT bounds', () => {
   it('match the accepted range', () => {
     expect(MONTH_INPUT_MIN).toBe('2000-01')
     expect(MONTH_INPUT_MAX).toBe('2100-12')
+  })
+})
+
+describe('sameMonth', () => {
+  it('compares year and month', () => {
+    expect(sameMonth({ year: 2026, month: 12 }, { year: 2026, month: 12 })).toBe(true)
+    expect(sameMonth({ year: 2026, month: 12 }, { year: 2026, month: 11 })).toBe(false)
+    expect(sameMonth({ year: 2026, month: 12 }, { year: 2025, month: 12 })).toBe(false)
   })
 })

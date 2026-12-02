@@ -2,13 +2,19 @@ import { useEffect, useState } from 'react'
 import { onAuthStateChanged } from 'firebase/auth'
 import type { User } from 'firebase/auth'
 import { auth } from './firebase'
-import { currentMonth, monthPath, parseMonthPath } from './month'
+import { currentMonth, monthPath, parseMonthPath, sameMonth } from './month'
 import type { YearMonth } from './month'
 import LoginPage from './pages/LoginPage'
 import MonthPage from './pages/MonthPage'
+import { useRefreshOnReturn } from './useRefreshOnReturn'
 
 function pinnedFromLocation(): YearMonth | null {
   return parseMonthPath(window.location.pathname)
+}
+
+function keepOrCurrent(previous: YearMonth): YearMonth {
+  const now = currentMonth()
+  return sameMonth(previous, now) ? previous : now
 }
 
 export default function App() {
@@ -31,11 +37,13 @@ export default function App() {
     const onPopState = () => {
       const next = pinnedFromLocation()
       setPinned(next)
-      if (next === null) setToday(currentMonth())
+      if (next === null) setToday(keepOrCurrent)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
+
+  useRefreshOnReturn(() => setToday(keepOrCurrent))
 
   function navigate(next: YearMonth) {
     window.history.pushState(null, '', monthPath(next))

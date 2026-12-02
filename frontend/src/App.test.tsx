@@ -36,6 +36,14 @@ function signedIn() {
 
 const NOV_30 = new Date('2026-11-30T12:00:00+09:00')
 const DEC_02 = new Date('2026-12-02T12:00:00+09:00')
+const DEC_31 = new Date('2026-12-31T12:00:00+09:00')
+
+function setVisibility(value: 'visible' | 'hidden') {
+  act(() => {
+    Object.defineProperty(document, 'visibilityState', { value, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
 
 import App from './App'
 
@@ -48,6 +56,7 @@ describe('App', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
   })
 
   it('renders nothing while auth state is unknown', () => {
@@ -93,6 +102,49 @@ describe('App', () => {
     })
     expect(screen.getByText('month page 2026-12')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
+  })
+
+  it('moves / to the new month when the app comes back after the month changed', () => {
+    vi.setSystemTime(NOV_30)
+    signedIn()
+    render(<App />)
+    expect(screen.getByText('month page 2026-11')).toBeInTheDocument()
+    vi.setSystemTime(DEC_02)
+    setVisibility('hidden')
+    setVisibility('visible')
+    expect(screen.getByText('month page 2026-12')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it("doesn't change the month while the page stays hidden", () => {
+    vi.setSystemTime(NOV_30)
+    signedIn()
+    render(<App />)
+    vi.setSystemTime(DEC_02)
+    setVisibility('hidden')
+    expect(screen.getByText('month page 2026-11')).toBeInTheDocument()
+  })
+
+  it('keeps a /YYYY/MM month fixed when the app comes back in a new month', () => {
+    vi.setSystemTime(NOV_30)
+    window.history.replaceState(null, '', '/2026/11')
+    signedIn()
+    render(<App />)
+    vi.setSystemTime(DEC_02)
+    setVisibility('hidden')
+    setVisibility('visible')
+    expect(screen.getByText('month page 2026-11')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/2026/11')
+  })
+
+  it("doesn't remount the month page on return within the same month", () => {
+    signedIn()
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('draft'), { target: { value: 'unsent' } })
+    vi.setSystemTime(DEC_31)
+    setVisibility('hidden')
+    setVisibility('visible')
+    expect(screen.getByLabelText('draft')).toHaveValue('unsent')
   })
 
   it('shows the month in the URL', () => {
