@@ -57,3 +57,7 @@ export function formatShortMonth({ year, month }: YearMonth): string {
 export function currentMonth(now: Date = new Date()): YearMonth {
   return { year: now.getFullYear(), month: now.getMonth() + 1 }
 }
+
+export function sameMonth(a: YearMonth, b: YearMonth): boolean {
+  return a.year === b.year && a.month === b.month
+}
