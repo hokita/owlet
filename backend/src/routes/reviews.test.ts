@@ -119,6 +119,37 @@ describe('reviews routes', () => {
       expect(addNote).not.toHaveBeenCalled()
     })
 
+    it('passes a kind through', async () => {
+      vi.mocked(addNote).mockResolvedValue(note as never)
+      const res = await request(app)
+        .post('/api/reviews/2026/11/notes')
+        .send({ type: 'event', text: 'Dinner', kind: 'party' })
+      expect(res.status).toBe(201)
+      expect(addNote).toHaveBeenCalledWith(2026, 11, {
+        type: 'event',
+        text: 'Dinner',
+        source: 'app',
+        kind: 'party',
+      })
+    })
+
+    it('passes no kind key without one', async () => {
+      vi.mocked(addNote).mockResolvedValue(note as never)
+      await request(app).post('/api/reviews/2026/11/notes').send({ type: 'event', text: 'x' })
+      expect(vi.mocked(addNote).mock.calls[0][2]).not.toHaveProperty('kind')
+    })
+
+    it.each([
+      { type: 'learn', text: 'x', kind: 'outing' },
+      { type: 'event', text: 'x', kind: 'idea' },
+      { type: 'event', text: 'x', kind: 'trip' },
+    ])('rejects kind %j with 400', async (body) => {
+      const res = await request(app).post('/api/reviews/2026/11/notes').send(body)
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Invalid kind' })
+      expect(addNote).not.toHaveBeenCalled()
+    })
+
     it('rejects an invalid month with 400', async () => {
       const res = await request(app)
         .post('/api/reviews/2026/13/notes')
@@ -177,6 +208,25 @@ describe('reviews routes', () => {
       } as never)
       await request(app).patch(url).send({ text: 'a', source: 'api' })
       expect(updateNote).toHaveBeenCalledWith(2026, 11, 'n1', { text: 'a' })
+    })
+
+    it('passes kind null through to clear it', async () => {
+      vi.mocked(updateNote).mockResolvedValue({
+        status: 'updated',
+        year: 2026,
+        month: 11,
+        note,
+      } as never)
+      const res = await request(app).patch(url).send({ kind: null })
+      expect(res.status).toBe(200)
+      expect(updateNote).toHaveBeenCalledWith(2026, 11, 'n1', { kind: null })
+    })
+
+    it('returns 400 when the stored note is not an event', async () => {
+      vi.mocked(updateNote).mockResolvedValue({ status: 'kind-needs-event' })
+      const res = await request(app).patch(url).send({ kind: 'outing' })
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Invalid kind' })
     })
 
     it('returns 404 when the note does not exist', async () => {

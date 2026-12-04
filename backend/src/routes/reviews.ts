@@ -45,6 +45,7 @@ export function createReviewsRouter({ userAuth }: { userAuth: RequestHandler }):
         type: input.type,
         text: input.text,
         source: 'app',
+        ...(input.kind && { kind: input.kind }),
       })
       res.status(201).json(note)
     } catch (err) {
