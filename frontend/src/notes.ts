@@ -1,12 +1,24 @@
 export const NOTE_TYPES = ['event', 'learn', 'next'] as const
 export type NoteType = (typeof NOTE_TYPES)[number]
 
+export const NOTE_KINDS = ['party', 'work', 'family', 'outing', 'hobby'] as const
+export type NoteKind = (typeof NOTE_KINDS)[number]
+
+export const KINDS: Record<NoteKind, { label: string; emoji: string }> = {
+  party: { label: 'Party', emoji: '🍻' },
+  work: { label: 'Work', emoji: '💼' },
+  family: { label: 'Family', emoji: '👨‍👩‍👧' },
+  outing: { label: 'Outing', emoji: '🎡' },
+  hobby: { label: 'Hobby', emoji: '🐟' },
+}
+
 export type NoteSource = 'app' | 'api'
 
 export interface Note {
   id: string
   type: NoteType
   text: string
+  kind?: NoteKind
   source: NoteSource
   createdAt: string
 }
@@ -36,4 +48,20 @@ export function applyRefresh(
 
 export function replaceNote(notes: Note[], note: Note): Note[] {
   return notes.map((n) => (n.id === note.id ? note : n))
+}
+
+export function applyUpdate(
+  note: Note,
+  update: { type?: NoteType; text?: string; kind?: NoteKind | null }
+): Note {
+  const type = update.type ?? note.type
+  const kind = type === 'event' ? (update.kind === undefined ? note.kind : update.kind) : null
+  return {
+    id: note.id,
+    type,
+    text: update.text ?? note.text,
+    ...(kind && { kind }),
+    source: note.source,
+    createdAt: note.createdAt,
+  }
 }

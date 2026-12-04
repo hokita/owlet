@@ -6,7 +6,7 @@ import { api } from '../api'
 import type { NoteUpdate } from '../api'
 import { formatMonth, formatShortMonth, shiftMonth } from '../month'
 import type { YearMonth } from '../month'
-import { applyRefresh, mergeNotes, replaceNote } from '../notes'
+import { applyRefresh, applyUpdate, mergeNotes, replaceNote } from '../notes'
 import type { Note, NoteType } from '../notes'
 import Composer from '../components/Composer'
 import NoteRow from '../components/NoteRow'
@@ -188,7 +188,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
       setNotes((prev) => prev.filter((n) => n.id !== id))
     } else {
       localChanges.current?.edited.add(id)
-      setNotes((prev) => replaceNote(prev, { ...previous, ...update }))
+      setNotes((prev) => replaceNote(prev, applyUpdate(previous, update)))
     }
     setSaving(id, { previous, moving })
 
