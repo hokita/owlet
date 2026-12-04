@@ -1,4 +1,5 @@
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore'
+import { isNoteKind } from './noteInput'
 import type { NoteUpdate } from './noteInput'
 
 export const NOTE_TYPES = ['event', 'learn', 'next'] as const
@@ -23,11 +24,22 @@ function reviewRef(year: number, month: number) {
   return getFirestore().collection('reviews').doc(id)
 }
 
+export type UpdateNoteResult =
+  | { status: 'updated'; year: number; month: number; note: Note }
+  | { status: 'not-found' }
+  | { status: 'kind-needs-event' }
+
+function storedKind(data: FirebaseFirestore.DocumentData): NoteKind | undefined {
+  return data.type === 'event' && isNoteKind(data.kind) ? data.kind : undefined
+}
+
 function toNote(id: string, data: FirebaseFirestore.DocumentData): Note {
+  const kind = storedKind(data)
   return {
     id,
     type: data.type as NoteType,
     text: data.text as string,
+    ...(kind && { kind }),
     source: data.source === 'api' ? 'api' : 'app',
     createdAt: (data.createdAt as Timestamp).toDate().toISOString(),
   }
@@ -41,14 +53,20 @@ export async function listNotes(year: number, month: number): Promise<Note[]> {
 export async function addNote(
   year: number,
   month: number,
-  input: { type: NoteType; text: string; source: NoteSource }
+  input: { type: NoteType; text: string; source: NoteSource; kind?: NoteKind }
 ): Promise<Note> {
   const review = reviewRef(year, month)
   const noteRef = review.collection('notes').doc()
   const createdAt = Timestamp.now()
   const batch = getFirestore().batch()
   batch.set(review, { year, month, updatedAt: FieldValue.serverTimestamp() }, { merge: true })
-  batch.set(noteRef, { type: input.type, text: input.text, source: input.source, createdAt })
+  batch.set(noteRef, {
+    type: input.type,
+    text: input.text,
+    source: input.source,
+    createdAt,
+    ...(input.kind && { kind: input.kind }),
+  })
   await batch.commit()
   return { id: noteRef.id, ...input, createdAt: createdAt.toDate().toISOString() }
 }
@@ -62,7 +80,7 @@ export async function updateNote(
   month: number,
   id: string,
   update: NoteUpdate
-): Promise<{ year: number; month: number; note: Note } | null> {
+): Promise<UpdateNoteResult> {
   const db = getFirestore()
   const noteRef = reviewRef(year, month).collection('notes').doc(id)
   const fields: { type?: NoteType; text?: string } = {}
@@ -75,20 +93,29 @@ export async function updateNote(
 
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(noteRef)
-    if (!snap.exists) return null
+    if (!snap.exists) return { status: 'not-found' }
     const stored = snap.data() as FirebaseFirestore.DocumentData
+    const type: NoteType = fields.type ?? stored.type
+    if (type !== 'event' && update.kind) return { status: 'kind-needs-event' }
+    const kind =
+      type === 'event' ? (update.kind === undefined ? storedKind(stored) : update.kind) : null
+    const kindValue = kind ?? undefined
 
     if (!moveTo) {
-      if (Object.keys(fields).length > 0) tx.update(noteRef, fields)
-      return { year, month, note: toNote(id, { ...stored, ...fields }) }
+      const changes: Record<string, unknown> = { ...fields }
+      if (kindValue !== stored.kind) changes.kind = kindValue ?? FieldValue.delete()
+      if (Object.keys(changes).length > 0) tx.update(noteRef, changes)
+      const note = toNote(id, { ...stored, ...fields, kind: kindValue })
+      return { status: 'updated', year, month, note }
     }
 
     const target = reviewRef(moveTo.year, moveTo.month)
     const moved = {
-      type: fields.type ?? stored.type,
+      type,
       text: fields.text ?? stored.text,
       source: stored.source === 'api' ? 'api' : 'app',
       createdAt: stored.createdAt,
+      ...(kindValue && { kind: kindValue }),
     }
     tx.delete(noteRef)
     tx.set(
@@ -97,6 +124,6 @@ export async function updateNote(
       { merge: true }
     )
     tx.create(target.collection('notes').doc(id), moved)
-    return { year: moveTo.year, month: moveTo.month, note: toNote(id, moved) }
+    return { status: 'updated', year: moveTo.year, month: moveTo.month, note: toNote(id, moved) }
   })
 }

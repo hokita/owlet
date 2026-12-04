@@ -6,6 +6,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 
 vi.mock('../services/reviews', () => ({
   NOTE_TYPES: ['event', 'learn', 'next'],
+  NOTE_KINDS: ['party', 'work', 'family', 'outing', 'hobby'],
   listNotes: vi.fn(),
   addNote: vi.fn(),
   deleteNote: vi.fn(),
@@ -182,14 +183,24 @@ describe('owlet MCP server', () => {
       (await connect()).callTool({ name: 'update_note', arguments: args })
 
     it('keeps line breaks', async () => {
-      vi.mocked(updateNote).mockResolvedValue({ year: 2026, month: 11, note } as never)
+      vi.mocked(updateNote).mockResolvedValue({
+        status: 'updated',
+        year: 2026,
+        month: 11,
+        note,
+      } as never)
       const result = await call({ year: 2026, month: 11, id: 'n1', text: 'a\nb' })
       expect(result.isError).toBeFalsy()
       expect(updateNote).toHaveBeenCalledWith(2026, 11, 'n1', { text: 'a\nb' })
     })
 
     it('updates the note and returns where it lives', async () => {
-      vi.mocked(updateNote).mockResolvedValue({ year: 2026, month: 11, note } as never)
+      vi.mocked(updateNote).mockResolvedValue({
+        status: 'updated',
+        year: 2026,
+        month: 11,
+        note,
+      } as never)
       const result = await call({ year: 2026, month: 11, id: 'n1', text: ' Fixed ' })
       expect(result.isError).toBeFalsy()
       expect(updateNote).toHaveBeenCalledWith(2026, 11, 'n1', { text: 'Fixed' })
@@ -197,7 +208,12 @@ describe('owlet MCP server', () => {
     })
 
     it('moves a note', async () => {
-      vi.mocked(updateNote).mockResolvedValue({ year: 2026, month: 12, note } as never)
+      vi.mocked(updateNote).mockResolvedValue({
+        status: 'updated',
+        year: 2026,
+        month: 12,
+        note,
+      } as never)
       const result = await call({
         year: 2026,
         month: 11,
@@ -211,14 +227,19 @@ describe('owlet MCP server', () => {
     })
 
     it('ignores source', async () => {
-      vi.mocked(updateNote).mockResolvedValue({ year: 2026, month: 11, note } as never)
+      vi.mocked(updateNote).mockResolvedValue({
+        status: 'updated',
+        year: 2026,
+        month: 11,
+        note,
+      } as never)
       const result = await call({ year: 2026, month: 11, id: 'n1', text: 'x', source: 'app' })
       expect(result.isError).toBeFalsy()
       expect(updateNote).toHaveBeenCalledWith(2026, 11, 'n1', { text: 'x' })
     })
 
     it('reports a missing note', async () => {
-      vi.mocked(updateNote).mockResolvedValue(null)
+      vi.mocked(updateNote).mockResolvedValue({ status: 'not-found' })
       const result = await call({ year: 2026, month: 11, id: 'n1', text: 'x' })
       expect(result.isError).toBe(true)
       expect(textOf(result)).toBe('Note not found')
@@ -239,7 +260,12 @@ describe('owlet MCP server', () => {
 
     it('counts against the rate limit', async () => {
       limiter = createRateLimiter({ limit: 1, windowMs: 3_600_000 })
-      vi.mocked(updateNote).mockResolvedValue({ year: 2026, month: 11, note } as never)
+      vi.mocked(updateNote).mockResolvedValue({
+        status: 'updated',
+        year: 2026,
+        month: 11,
+        note,
+      } as never)
       const client = await connect()
       const run = () =>
         client.callTool({

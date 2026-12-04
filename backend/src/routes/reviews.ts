@@ -70,8 +70,12 @@ export function createReviewsRouter({ userAuth }: { userAuth: RequestHandler }):
     }
     try {
       const result = await updateNote(ym.year, ym.month, id, parsed.update)
-      if (!result) {
+      if (result.status === 'not-found') {
         res.status(404).json({ error: 'Note not found' })
+        return
+      }
+      if (result.status === 'kind-needs-event') {
+        res.status(400).json({ error: 'Invalid kind' })
         return
       }
       res.json(result.note)

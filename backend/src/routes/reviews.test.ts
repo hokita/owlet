@@ -5,6 +5,7 @@ import type { RequestHandler } from 'express'
 
 vi.mock('../services/reviews', () => ({
   NOTE_TYPES: ['event', 'learn', 'next'],
+  NOTE_KINDS: ['party', 'work', 'family', 'outing', 'hobby'],
   listNotes: vi.fn(),
   addNote: vi.fn(),
   deleteNote: vi.fn(),
@@ -141,7 +142,12 @@ describe('reviews routes', () => {
     const url = '/api/reviews/2026/11/notes/n1'
 
     it('updates the note and returns 200', async () => {
-      vi.mocked(updateNote).mockResolvedValue({ year: 2026, month: 11, note } as never)
+      vi.mocked(updateNote).mockResolvedValue({
+        status: 'updated',
+        year: 2026,
+        month: 11,
+        note,
+      } as never)
       const res = await request(app).patch(url).send({ text: ' Fixed ', type: 'learn' })
       expect(res.status).toBe(200)
       expect(res.body).toEqual(note)
@@ -149,7 +155,12 @@ describe('reviews routes', () => {
     })
 
     it('passes moveTo through', async () => {
-      vi.mocked(updateNote).mockResolvedValue({ year: 2026, month: 12, note } as never)
+      vi.mocked(updateNote).mockResolvedValue({
+        status: 'updated',
+        year: 2026,
+        month: 12,
+        note,
+      } as never)
       const res = await request(app)
         .patch(url)
         .send({ moveTo: { year: 2026, month: 12 } })
@@ -158,13 +169,18 @@ describe('reviews routes', () => {
     })
 
     it('ignores source', async () => {
-      vi.mocked(updateNote).mockResolvedValue({ year: 2026, month: 11, note } as never)
+      vi.mocked(updateNote).mockResolvedValue({
+        status: 'updated',
+        year: 2026,
+        month: 11,
+        note,
+      } as never)
       await request(app).patch(url).send({ text: 'a', source: 'api' })
       expect(updateNote).toHaveBeenCalledWith(2026, 11, 'n1', { text: 'a' })
     })
 
     it('returns 404 when the note does not exist', async () => {
-      vi.mocked(updateNote).mockResolvedValue(null)
+      vi.mocked(updateNote).mockResolvedValue({ status: 'not-found' })
       const res = await request(app).patch(url).send({ text: 'a' })
       expect(res.status).toBe(404)
       expect(res.body).toEqual({ error: 'Note not found' })
@@ -185,7 +201,12 @@ describe('reviews routes', () => {
     })
 
     it('updates text with line breaks', async () => {
-      vi.mocked(updateNote).mockResolvedValue({ year: 2026, month: 11, note } as never)
+      vi.mocked(updateNote).mockResolvedValue({
+        status: 'updated',
+        year: 2026,
+        month: 11,
+        note,
+      } as never)
       const res = await request(app).patch(url).send({ text: 'a\nb' })
       expect(res.status).toBe(200)
       expect(updateNote).toHaveBeenCalledWith(2026, 11, 'n1', { text: 'a\nb' })

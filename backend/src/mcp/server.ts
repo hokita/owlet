@@ -121,8 +121,10 @@ export function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): Mcp
         return toolError(ERRORS[parsed.error])
       }
       const updated = await updateNote(ym.year, ym.month, id, parsed.update)
-      if (!updated) return toolError('Note not found')
-      return text(JSON.stringify(updated))
+      if (updated.status === 'not-found') return toolError('Note not found')
+      if (updated.status === 'kind-needs-event') return toolError(ERRORS['Invalid kind'])
+      const { year, month, note } = updated
+      return text(JSON.stringify({ year, month, note }))
     })
   )
 

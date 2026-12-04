@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const serverTimestamp = { sentinel: 'serverTimestamp' }
+const deleteSentinel = { sentinel: 'delete' }
 const now = { toDate: () => new Date('2026-11-14T01:02:03.000Z') }
 
 const get = vi.fn()
@@ -35,7 +36,7 @@ vi.mock('firebase-admin/firestore', () => ({
     batch: () => batch,
     runTransaction: (fn: (t: typeof tx) => unknown) => fn(tx),
   }),
-  FieldValue: { serverTimestamp: () => serverTimestamp },
+  FieldValue: { serverTimestamp: () => serverTimestamp, delete: () => deleteSentinel },
   Timestamp: { now: () => now },
 }))
 
@@ -142,6 +143,7 @@ describe('updateNote', () => {
     expect(tx.set).not.toHaveBeenCalled()
     expect(tx.create).not.toHaveBeenCalled()
     expect(result).toEqual({
+      status: 'updated',
       year: 2026,
       month: 11,
       note: {
@@ -158,7 +160,7 @@ describe('updateNote', () => {
     const result = await updateNote(2026, 11, 'n1', { text: 'x' })
 
     expect(tx.update).toHaveBeenCalledWith(expect.objectContaining({ path }), { text: 'x' })
-    expect(result?.note).toMatchObject({ type: 'event', text: 'x' })
+    expect(result).toMatchObject({ status: 'updated', note: { type: 'event', text: 'x' } })
   })
 
   it('moves to another month with the same id, createdAt and source', async () => {
@@ -175,7 +177,12 @@ describe('updateNote', () => {
       { type: 'event', text: 'Trip', source: 'api', createdAt: now }
     )
     expect(tx.update).not.toHaveBeenCalled()
-    expect(result).toMatchObject({ year: 2026, month: 12, note: { id: 'n1' } })
+    expect(result).toMatchObject({
+      status: 'updated',
+      year: 2026,
+      month: 12,
+      note: { id: 'n1' },
+    })
   })
 
   it('a move without stored source writes app', async () => {
@@ -205,6 +212,7 @@ describe('updateNote', () => {
     expect(tx.set).not.toHaveBeenCalled()
     expect(tx.create).not.toHaveBeenCalled()
     expect(result).toEqual({
+      status: 'updated',
       year: 2026,
       month: 11,
       note: {
@@ -217,14 +225,148 @@ describe('updateNote', () => {
     })
   })
 
-  it('returns null and writes nothing when the note does not exist', async () => {
+  it('reports not-found and writes nothing when the note does not exist', async () => {
     stubStored(null)
 
-    expect(await updateNote(2026, 11, 'n1', { text: 'x' })).toBeNull()
-    expect(await updateNote(2026, 11, 'n1', { moveTo: { year: 2026, month: 12 } })).toBeNull()
+    expect(await updateNote(2026, 11, 'n1', { text: 'x' })).toEqual({ status: 'not-found' })
+    expect(await updateNote(2026, 11, 'n1', { moveTo: { year: 2026, month: 12 } })).toEqual({
+      status: 'not-found',
+    })
     expect(tx.update).not.toHaveBeenCalled()
     expect(tx.delete).not.toHaveBeenCalled()
     expect(tx.set).not.toHaveBeenCalled()
     expect(tx.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('kinds', () => {
+  const path = 'reviews/2026-11/notes/n1'
+  const ref = expect.objectContaining({ path })
+
+  function stubStored(data: Record<string, unknown>) {
+    tx.get.mockImplementation(async (r: { path: string }) => ({
+      exists: r.path === path,
+      data: () => data,
+    }))
+  }
+
+  beforeEach(() => vi.clearAllMocks())
+
+  it('addNote writes the kind when given', async () => {
+    const note = await addNote(2026, 11, {
+      type: 'event',
+      text: 'Dinner',
+      source: 'app',
+      kind: 'party',
+    })
+
+    expect(batch.set).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'reviews/2026-11/notes/new-id' }),
+      { type: 'event', text: 'Dinner', source: 'app', createdAt: now, kind: 'party' }
+    )
+    expect(note.kind).toBe('party')
+  })
+
+  it('addNote writes no kind key without one', async () => {
+    await addNote(2026, 11, { type: 'event', text: 'Dinner', source: 'app' })
+
+    const written = batch.set.mock.calls[1][1]
+    expect(written).not.toHaveProperty('kind')
+  })
+
+  it('listNotes returns only valid kinds on events', async () => {
+    get.mockResolvedValue({
+      docs: [
+        { id: 'a', data: () => ({ type: 'event', text: 'a', createdAt: now, kind: 'outing' }) },
+        { id: 'b', data: () => ({ type: 'event', text: 'b', createdAt: now, kind: 'idea' }) },
+        { id: 'c', data: () => ({ type: 'learn', text: 'c', createdAt: now, kind: 'outing' }) },
+      ],
+    })
+
+    const [a, b, c] = await listNotes(2026, 11)
+
+    expect(a.kind).toBe('outing')
+    expect(b).not.toHaveProperty('kind')
+    expect(c).not.toHaveProperty('kind')
+  })
+
+  describe('on a stored party event', () => {
+    beforeEach(() =>
+      stubStored({ type: 'event', text: 'Dinner', source: 'app', createdAt: now, kind: 'party' })
+    )
+
+    it('sets a new kind', async () => {
+      const result = await updateNote(2026, 11, 'n1', { kind: 'outing' })
+
+      expect(tx.update).toHaveBeenCalledWith(ref, { kind: 'outing' })
+      expect(result).toMatchObject({ status: 'updated', note: { kind: 'outing' } })
+    })
+
+    it('clears the kind with null', async () => {
+      const result = await updateNote(2026, 11, 'n1', { kind: null })
+
+      expect(tx.update).toHaveBeenCalledWith(ref, { kind: deleteSentinel })
+      expect(result).toMatchObject({ status: 'updated' })
+      expect(result.status === 'updated' && result.note).not.toHaveProperty('kind')
+    })
+
+    it('clears the kind when the type changes to learn', async () => {
+      const result = await updateNote(2026, 11, 'n1', { type: 'learn' })
+
+      expect(tx.update).toHaveBeenCalledWith(ref, { type: 'learn', kind: deleteSentinel })
+      expect(result.status === 'updated' && result.note).not.toHaveProperty('kind')
+    })
+
+    it('keeps the kind on a text edit', async () => {
+      const result = await updateNote(2026, 11, 'n1', { text: 'x' })
+
+      expect(tx.update).toHaveBeenCalledWith(ref, { text: 'x' })
+      expect(result).toMatchObject({ status: 'updated', note: { kind: 'party' } })
+    })
+
+    it('keeps the kind on a move', async () => {
+      await updateNote(2026, 11, 'n1', { moveTo: { year: 2026, month: 12 } })
+
+      expect(tx.create).toHaveBeenCalledWith(
+        expect.objectContaining({ path: 'reviews/2026-12/notes/n1' }),
+        { type: 'event', text: 'Dinner', source: 'app', createdAt: now, kind: 'party' }
+      )
+    })
+
+    it('drops the kind on a move that makes it a learn', async () => {
+      await updateNote(2026, 11, 'n1', { type: 'learn', moveTo: { year: 2026, month: 12 } })
+
+      expect(tx.create).toHaveBeenCalledWith(
+        expect.objectContaining({ path: 'reviews/2026-12/notes/n1' }),
+        { type: 'learn', text: 'Dinner', source: 'app', createdAt: now }
+      )
+    })
+  })
+
+  describe('on a stored learn note', () => {
+    beforeEach(() => stubStored({ type: 'learn', text: 'Read', source: 'app', createdAt: now }))
+
+    it('rejects a kind and writes nothing', async () => {
+      const result = await updateNote(2026, 11, 'n1', { kind: 'outing' })
+
+      expect(result).toEqual({ status: 'kind-needs-event' })
+      expect(tx.update).not.toHaveBeenCalled()
+      expect(tx.delete).not.toHaveBeenCalled()
+      expect(tx.create).not.toHaveBeenCalled()
+    })
+
+    it('treats clearing a missing kind as nothing to write', async () => {
+      const result = await updateNote(2026, 11, 'n1', { kind: null })
+
+      expect(result).toMatchObject({ status: 'updated' })
+      expect(tx.update).not.toHaveBeenCalled()
+    })
+
+    it('accepts a kind together with type event', async () => {
+      const result = await updateNote(2026, 11, 'n1', { type: 'event', kind: 'outing' })
+
+      expect(tx.update).toHaveBeenCalledWith(ref, { type: 'event', kind: 'outing' })
+      expect(result).toMatchObject({ status: 'updated', note: { type: 'event', kind: 'outing' } })
+    })
   })
 })
