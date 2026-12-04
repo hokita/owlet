@@ -1,6 +1,6 @@
 import { auth } from './firebase'
 import type { YearMonth } from './month'
-import type { Note, NoteType } from './notes'
+import type { Note, NoteKind, NoteType } from './notes'
 
 export interface Review extends YearMonth {
   notes: Note[]
@@ -28,6 +28,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 export interface NoteUpdate {
   type?: NoteType
   text?: string
+  kind?: NoteKind | null
   moveTo?: YearMonth
 }
 
@@ -35,7 +36,7 @@ const reviewPath = ({ year, month }: YearMonth) => `/api/reviews/${year}/${month
 
 export const api = {
   getReview: (ym: YearMonth) => request<Review>(reviewPath(ym)),
-  addNote: (ym: YearMonth, input: { type: NoteType; text: string }) =>
+  addNote: (ym: YearMonth, input: { type: NoteType; text: string; kind?: NoteKind }) =>
     request<Note>(`${reviewPath(ym)}/notes`, { method: 'POST', body: JSON.stringify(input) }),
   deleteNote: (ym: YearMonth, id: string) =>
     request<void>(`${reviewPath(ym)}/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),

@@ -37,7 +37,13 @@ export function parseToolText(body: string): string {
 
 export async function addNoteOverMcp(
   request: APIRequestContext,
-  args: { year: number; month: number; type: 'event' | 'learn' | 'next'; text: string }
+  args: {
+    year: number
+    month: number
+    type: 'event' | 'learn' | 'next'
+    text: string
+    kind?: 'party' | 'work' | 'family' | 'outing' | 'hobby'
+  }
 ): Promise<string> {
   return callMcpTool(request, 'add_note', args)
 }

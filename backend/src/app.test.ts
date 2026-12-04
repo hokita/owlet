@@ -5,6 +5,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 
 vi.mock('./services/reviews', () => ({
   NOTE_TYPES: ['event', 'learn', 'next'],
+  NOTE_KINDS: ['party', 'work', 'family', 'outing', 'hobby'],
   listNotes: vi.fn().mockResolvedValue([]),
   addNote: vi.fn(async (_y: number, _m: number, input: object) => ({ id: 'n1', ...input })),
   deleteNote: vi.fn().mockResolvedValue(undefined),

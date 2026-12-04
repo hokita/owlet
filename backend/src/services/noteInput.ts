@@ -1,5 +1,5 @@
-import { NOTE_TYPES } from './reviews'
-import type { NoteType } from './reviews'
+import { NOTE_KINDS, NOTE_TYPES } from './reviews'
+import type { NoteKind, NoteType } from './reviews'
 
 const MAX_TEXT_LENGTH = 500
 
@@ -16,6 +16,10 @@ export function parseYearMonth(
 
 function isNoteType(value: unknown): value is NoteType {
   return (NOTE_TYPES as readonly unknown[]).includes(value)
+}
+
+export function isNoteKind(value: unknown): value is NoteKind {
+  return (NOTE_KINDS as readonly unknown[]).includes(value)
 }
 
 export function normalizeNoteText(value: string): string {
@@ -35,26 +39,36 @@ function parseText(value: unknown): string | null {
 export function parseNoteInput(input: {
   type?: unknown
   text?: unknown
+  kind?: unknown
 }):
-  | { ok: true; type: NoteType; text: string }
-  | { ok: false; error: 'Invalid type' | 'Invalid text' } {
+  | { ok: true; type: NoteType; text: string; kind?: NoteKind }
+  | { ok: false; error: 'Invalid type' | 'Invalid text' | 'Invalid kind' } {
   if (!isNoteType(input.type)) return { ok: false, error: 'Invalid type' }
   const text = parseText(input.text)
   if (text === null) return { ok: false, error: 'Invalid text' }
-  return { ok: true, type: input.type, text }
+  if (input.kind === undefined) return { ok: true, type: input.type, text }
+  if (!isNoteKind(input.kind) || input.type !== 'event') return { ok: false, error: 'Invalid kind' }
+  return { ok: true, type: input.type, text, kind: input.kind }
 }
 
 export interface NoteUpdate {
   type?: NoteType
   text?: string
+  kind?: NoteKind | null
   moveTo?: { year: number; month: number }
 }
 
-export function parseNoteUpdate(input: { type?: unknown; text?: unknown; moveTo?: unknown }):
+export function parseNoteUpdate(input: {
+  type?: unknown
+  text?: unknown
+  kind?: unknown
+  moveTo?: unknown
+}):
   | { ok: true; update: NoteUpdate }
   | {
       ok: false
-      error: 'Invalid type' | 'Invalid text' | 'Invalid month' | 'Nothing to update'
+      error:
+        'Invalid type' | 'Invalid text' | 'Invalid kind' | 'Invalid month' | 'Nothing to update'
     } {
   const update: NoteUpdate = {}
   if (input.type !== undefined) {
@@ -65,6 +79,15 @@ export function parseNoteUpdate(input: { type?: unknown; text?: unknown; moveTo?
     const text = parseText(input.text)
     if (text === null) return { ok: false, error: 'Invalid text' }
     update.text = text
+  }
+  if (input.kind !== undefined) {
+    if (input.kind === null) {
+      update.kind = null
+    } else {
+      const kindFitsType = update.type === undefined || update.type === 'event'
+      if (!isNoteKind(input.kind) || !kindFitsType) return { ok: false, error: 'Invalid kind' }
+      update.kind = input.kind
+    }
   }
   if (input.moveTo !== undefined) {
     const target = input.moveTo as { year?: unknown; month?: unknown } | null

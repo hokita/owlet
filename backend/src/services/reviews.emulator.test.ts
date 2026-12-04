@@ -96,16 +96,21 @@ describe('updateNote', () => {
 
     const result = await updateNote(2026, 11, note.id, { text: 'New' })
 
-    expect(result).toEqual({ year: 2026, month: 11, note: { ...note, text: 'New' } })
+    expect(result).toEqual({
+      status: 'updated',
+      year: 2026,
+      month: 11,
+      note: { ...note, text: 'New' },
+    })
     const doc = await stored(`reviews/2026-11/notes/${note.id}`)
     expect(doc.get('text')).toBe('New')
     expect(doc.get('type')).toBe('event')
   })
 
-  it('returns null for a missing note', async () => {
+  it('reports a missing note', async () => {
     const result = await updateNote(2026, 11, 'missing', { text: 'New' })
 
-    expect(result).toBeNull()
+    expect(result).toEqual({ status: 'not-found' })
     expect((await stored('reviews/2026-11/notes/missing')).exists).toBe(false)
   })
 
@@ -115,7 +120,7 @@ describe('updateNote', () => {
 
     const result = await updateNote(2026, 11, note.id, { moveTo: { year: 2026, month: 12 } })
 
-    expect(result).toEqual({ year: 2026, month: 12, note })
+    expect(result).toEqual({ status: 'updated', year: 2026, month: 12, note })
     expect((await stored(`reviews/2026-11/notes/${note.id}`)).exists).toBe(false)
     const moved = await stored(`reviews/2026-12/notes/${note.id}`)
     expect(moved.get('source')).toBe('api')
@@ -138,5 +143,43 @@ describe('updateNote', () => {
 
     expect((await stored(`reviews/2026-11/notes/${note.id}`)).get('text')).toBe('Mine')
     expect((await stored(`reviews/2026-12/notes/${note.id}`)).get('text')).toBe('Theirs')
+  })
+})
+
+describe('kinds', () => {
+  it('stores and lists a kind', async () => {
+    await addNote(2026, 11, { type: 'event', text: 'Home', source: 'app', kind: 'family' })
+
+    const notes = await listNotes(2026, 11)
+
+    expect(notes).toEqual([expect.objectContaining({ text: 'Home', kind: 'family' })])
+  })
+
+  it('removes the kind field when the type changes to next', async () => {
+    const note = await addNote(2026, 11, {
+      type: 'event',
+      text: 'Ship',
+      source: 'app',
+      kind: 'work',
+    })
+
+    await updateNote(2026, 11, note.id, { type: 'next' })
+
+    const doc = await stored(`reviews/2026-11/notes/${note.id}`)
+    expect(doc.get('type')).toBe('next')
+    expect(doc.data()).not.toHaveProperty('kind')
+  })
+
+  it('keeps the kind on a move', async () => {
+    const note = await addNote(2026, 11, {
+      type: 'event',
+      text: 'Zoo',
+      source: 'app',
+      kind: 'outing',
+    })
+
+    await updateNote(2026, 11, note.id, { moveTo: { year: 2026, month: 12 } })
+
+    expect((await stored(`reviews/2026-12/notes/${note.id}`)).get('kind')).toBe('outing')
   })
 })

@@ -78,6 +78,24 @@ describe('api.addNote', () => {
   })
 })
 
+describe('api kinds', () => {
+  it('sends the kind when adding', async () => {
+    mockFetch.mockResolvedValue({ ok: true, status: 201, json: async () => note })
+    await api.addNote({ year: 2026, month: 11 }, { type: 'event', text: 'x', kind: 'outing' })
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+      type: 'event',
+      text: 'x',
+      kind: 'outing',
+    })
+  })
+
+  it('sends kind null when clearing', async () => {
+    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => note })
+    await api.updateNote({ year: 2026, month: 11 }, 'n1', { kind: null })
+    expect(mockFetch.mock.calls[0][1].body).toBe('{"kind":null}')
+  })
+})
+
 describe('api.deleteNote', () => {
   it('DELETEs the note without reading a body', async () => {
     const json = vi.fn()

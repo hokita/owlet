@@ -153,3 +153,60 @@ describe('parseNoteUpdate', () => {
     expect(parseNoteUpdate({ text })).toEqual({ ok: true, update: { text } })
   })
 })
+
+describe('parseNoteInput kind', () => {
+  it('accepts a kind on an event', () => {
+    expect(parseNoteInput({ type: 'event', text: 'Dinner', kind: 'party' })).toEqual({
+      ok: true,
+      type: 'event',
+      text: 'Dinner',
+      kind: 'party',
+    })
+  })
+
+  it('leaves kind out when not given', () => {
+    expect(parseNoteInput({ type: 'event', text: 'x' })).toEqual({
+      ok: true,
+      type: 'event',
+      text: 'x',
+    })
+  })
+
+  it.each([
+    { type: 'event', text: 'x', kind: 'idea' },
+    { type: 'event', text: 'x', kind: null },
+    { type: 'event', text: 'x', kind: 'Party' },
+    { type: 'event', text: 'x', kind: 'trip' },
+    { type: 'learn', text: 'x', kind: 'outing' },
+    { type: 'next', text: 'x', kind: 'work' },
+  ])('rejects %j', (input) => {
+    expect(parseNoteInput(input)).toEqual({ ok: false, error: 'Invalid kind' })
+  })
+})
+
+describe('parseNoteUpdate kind', () => {
+  it.each([
+    [{ kind: 'outing' }, { kind: 'outing' }],
+    [{ kind: null }, { kind: null }],
+    [
+      { type: 'event', kind: 'family' },
+      { type: 'event', kind: 'family' },
+    ],
+    [
+      { type: 'learn', kind: null },
+      { type: 'learn', kind: null },
+    ],
+  ])('accepts %j', (input, update) => {
+    expect(parseNoteUpdate(input)).toEqual({ ok: true, update })
+  })
+
+  it.each([
+    { kind: 'idea' },
+    { kind: 1 },
+    { kind: 'trip' },
+    { type: 'learn', kind: 'outing' },
+    { type: 'next', kind: 'work' },
+  ])('rejects %j', (input) => {
+    expect(parseNoteUpdate(input)).toEqual({ ok: false, error: 'Invalid kind' })
+  })
+})

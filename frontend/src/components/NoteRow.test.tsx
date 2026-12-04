@@ -2,12 +2,13 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import NoteRow from './NoteRow'
+import type { Note } from '../notes'
 
-const note = {
+const note: Note = {
   id: 'n1',
-  type: 'event' as const,
+  type: 'event',
   text: 'Trip',
-  source: 'app' as const,
+  source: 'app',
   createdAt: '2026-11-14T00:00:00.000Z',
 }
 
@@ -164,5 +165,33 @@ describe('NoteRow', () => {
   it("can't be edited while its save is in flight", () => {
     renderRow({ editDisabled: true })
     expect(screen.getByRole('button', { name: 'Edit "Trip"' })).toBeDisabled()
+  })
+
+  describe('kinds', () => {
+    const editButton = (text: string) => screen.getByRole('button', { name: `Edit "${text}"` })
+
+    it('shows the kind emoji before an event text', () => {
+      renderRow({ note: { ...note, text: 'Team dinner', kind: 'party' } })
+      expect(editButton('Team dinner').textContent).toBe('🍻 Team dinner')
+      expect(screen.getByRole('img', { name: 'Party' })).toHaveTextContent('🍻')
+    })
+
+    it('puts the emoji on the first line of a multi-line event', () => {
+      renderRow({ note: { ...note, text: 'Trip\n- day 1', kind: 'outing' } })
+      expect(screen.getByRole('button', { name: /^Edit "Trip/ }).textContent).toBe(
+        '🎡 Trip\n- day 1'
+      )
+    })
+
+    it('shows the text alone without a kind', () => {
+      renderRow()
+      expect(editButton('Trip').textContent).toBe('Trip')
+    })
+
+    it('shows no emoji on a learn note carrying a kind', () => {
+      renderRow({ note: { ...note, type: 'learn', kind: 'outing' } })
+      expect(screen.queryByRole('img', { name: 'Outing' })).toBeNull()
+      expect(editButton('Trip').textContent).toBe('Trip')
+    })
   })
 })

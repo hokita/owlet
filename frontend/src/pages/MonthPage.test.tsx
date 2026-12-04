@@ -1085,4 +1085,84 @@ describe('MonthPage', () => {
       expect(screen.getByText('Run')).toBeInTheDocument()
     })
   })
+
+  describe('kinds', () => {
+    const party = { ...trip, text: 'Dinner', source: 'app', kind: 'party' }
+
+    function openEdit(text: string) {
+      fireEvent.click(screen.getByRole('button', { name: `Edit "${text}"` }))
+    }
+
+    function save() {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    }
+
+    const rowOf = (text: string) =>
+      screen.getByRole('button', { name: `Edit "${text}"` }).closest('li') as HTMLElement
+
+    it('adds an event with a kind', async () => {
+      await renderLoaded()
+      mockApi.addNote.mockResolvedValue({
+        id: 'n9',
+        type: 'event',
+        text: 'Zoo',
+        kind: 'outing',
+        source: 'app',
+        createdAt: '2026-11-09T00:00:00.000Z',
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Outing' }))
+      addNote('Zoo')
+      expect(mockApi.addNote).toHaveBeenCalledWith(november, {
+        type: 'event',
+        text: 'Zoo',
+        kind: 'outing',
+      })
+      expect(await within(section('Events')).findByRole('img', { name: 'Outing' })).toBeVisible()
+    })
+
+    it('changes the kind and shows it before the save returns', async () => {
+      await renderLoaded([party])
+      mockApi.updateNote.mockReturnValue(new Promise(() => {}))
+      openEdit('Dinner')
+      fireEvent.click(screen.getByRole('button', { name: 'Work' }))
+      save()
+      expect(mockApi.updateNote).toHaveBeenCalledWith(november, 'n1', { kind: 'work' })
+      expect(within(rowOf('Dinner')).getByRole('img', { name: 'Work' })).toBeInTheDocument()
+    })
+
+    it('clears the kind when the type changes to learn', async () => {
+      await renderLoaded([party])
+      mockApi.updateNote.mockReturnValue(new Promise(() => {}))
+      openEdit('Dinner')
+      fireEvent.click(screen.getByRole('button', { name: 'learn' }))
+      save()
+      expect(mockApi.updateNote).toHaveBeenCalledWith(november, 'n1', {
+        type: 'learn',
+        kind: null,
+      })
+      expect(within(section('Learns')).getByText('Dinner')).toBeInTheDocument()
+      expect(within(rowOf('Dinner')).queryByRole('img')).toBeNull()
+    })
+
+    it('sends no kind on a text-only edit', async () => {
+      await renderLoaded()
+      mockApi.updateNote.mockReturnValue(new Promise(() => {}))
+      openEdit('Trip')
+      fireEvent.change(screen.getByRole('textbox', { name: 'Edit note' }), {
+        target: { value: 'Trip!' },
+      })
+      save()
+      expect(mockApi.updateNote.mock.calls[0][2]).toEqual({ text: 'Trip!' })
+    })
+
+    it('puts the previous kind back when the save fails', async () => {
+      await renderLoaded([party])
+      mockApi.updateNote.mockRejectedValue(new Error('API error: 500'))
+      openEdit('Dinner')
+      fireEvent.click(screen.getByRole('button', { name: 'Work' }))
+      save()
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not save')
+      expect(within(rowOf('Dinner')).getByRole('img', { name: 'Party' })).toBeInTheDocument()
+    })
+  })
 })
