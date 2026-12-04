@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { TouchEvent } from 'react'
+import { KINDS } from '../notes'
 import type { Note } from '../notes'
 
 const DELETE_THRESHOLD = 100
@@ -17,6 +18,7 @@ export default function NoteRow({ note, onDelete, onEdit, editing, editDisabled 
   const start = useRef<{ x: number; y: number } | null>(null)
   const direction = useRef<'horizontal' | 'vertical' | null>(null)
   const moved = useRef(false)
+  const kind = note.type === 'event' && note.kind ? KINDS[note.kind] : null
 
   function handleTouchStart(e: TouchEvent) {
     const t = e.touches[0]
@@ -83,6 +85,13 @@ export default function NoteRow({ note, onDelete, onEdit, editing, editDisabled 
           aria-label={`Edit "${note.text}"`}
           className="min-w-0 flex-1 cursor-pointer rounded text-left text-base whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-blue-500"
         >
+          {kind && (
+            <>
+              <span role="img" aria-label={kind.label}>
+                {kind.emoji}
+              </span>{' '}
+            </>
+          )}
           {note.text}
         </button>
         {note.source === 'api' && (
