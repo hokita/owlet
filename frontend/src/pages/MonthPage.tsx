@@ -7,7 +7,7 @@ import type { NoteUpdate } from '../api'
 import { formatMonth, formatShortMonth, shiftMonth } from '../month'
 import type { YearMonth } from '../month'
 import { applyRefresh, applyUpdate, mergeNotes, replaceNote } from '../notes'
-import type { Note, NoteType } from '../notes'
+import type { Note, NoteKind, NoteType } from '../notes'
 import Composer from '../components/Composer'
 import NoteRow from '../components/NoteRow'
 import { useKeyboardInset } from '../useKeyboardInset'
@@ -143,7 +143,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
 
   const pull = usePullToRefresh(mainRef, { onRefresh: refresh, enabled: loaded, refreshing })
 
-  async function handleAdd(input: { type: NoteType; text: string }) {
+  async function handleAdd(input: { type: NoteType; text: string; kind?: NoteKind }) {
     try {
       const note = await api.addNote(month, input)
       localChanges.current?.added.add(note.id)
@@ -171,7 +171,12 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
     return pending.current?.note.id === id ? pending.current : sendingDeletes.current.get(id)
   }
 
-  function handleSave(input: { type: NoteType; text: string; month: YearMonth }) {
+  function handleSave(input: {
+    type: NoteType
+    text: string
+    kind: NoteKind | null
+    month: YearMonth
+  }) {
     if (!editing) return
     const previous = notes.find((n) => n.id === editing.id) ?? editing
     const id = previous.id
@@ -179,6 +184,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
     const update: NoteUpdate = {}
     if (input.type !== editing.type) update.type = input.type
     if (input.text !== editing.text) update.text = input.text
+    if (input.kind !== (editing.kind ?? null)) update.kind = input.kind
     if (moving) update.moveTo = input.month
     setEditing(null)
     if (Object.keys(update).length === 0) return
