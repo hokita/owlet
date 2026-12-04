@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Events get an optional kind (party 🍻 / trip ✈️ / family 👪 / work 💼), picked in the
+**Goal:** Events get an optional kind (party 🍻 / work 💼 / family 👨‍👩‍👧 / outing 🎡 / hobby 🐟), picked in the
 Composer, changed or cleared in the edit sheet and over MCP, and shown as an emoji before the event's
 text.
 
@@ -23,11 +23,12 @@ Firebase emulators (e2e).
 - Red/green TDD for every task: write the failing test, run it and see it fail, then make it pass.
 - No code comments. Never silence lint or type errors (no `eslint-disable`, `@ts-ignore`,
   `@ts-expect-error`, rule changes); fix the code.
-- Kinds, in this order: `party` (label `飲み会`, emoji `🍻`), `trip` (`Trip`, `✈️`), `family`
-  (`Family`, `👪`), `work` (`Work`, `💼`).
+- Kinds, exactly these five in this order: `party` (label `Party`, emoji `🍻`), `work` (`Work`,
+  `💼`), `family` (`Family`, `👨‍👩‍👧`), `outing` (`Outing`, `🎡`), `hobby` (`Hobby`, `🐟`). There is no
+  `trip` kind; trips are `outing`.
 - `kind` is only on notes whose type is `event`. Absent when unset; never stored as `null`.
 - Error string for every kind violation: `Invalid kind` (REST `400 { error: 'Invalid kind' }`).
-  MCP error copy: `Invalid kind: must be party, trip, family or work, and only on an event`.
+  MCP error copy: `Invalid kind: must be party, work, family, outing or hobby, and only on an event`.
 - Create: `kind` is a kind or absent (`null` on create is `Invalid kind`). Update: a kind sets it,
   `null` clears it, absent leaves it.
 - Changing a note's type to learn/next clears its kind in the same write. A move keeps the kind.
@@ -44,14 +45,16 @@ Firebase emulators (e2e).
 1. **Event with a kind changed to learn/next** (app or MCP, with or without a text change): the stored
    document loses `kind`, and switching it back to event shows no kind. Pinned in Task 2 (unit +
    emulator) and Task 8 (MonthPage sends `kind: null` and the optimistic copy has no `kind`).
-2. **Kind on a non-event:** `add_note`/`POST` with `type: 'learn', kind: 'trip'`, and `update_note`
+2. **Kind on a non-event:** `add_note`/`POST` with `type: 'learn', kind: 'outing'`, and `update_note`
    with only `kind` on a stored learn note, are rejected and nothing is written. Pinned in Task 1
    (parse) and Task 2 (`kind-needs-event` from the transaction) and Task 3/4 (400 / tool error).
 3. **Old or odd stored data:** notes without `kind`, with an unknown `kind`, or a learn note with a
    stray `kind` list without a kind and show no emoji. Pinned in Task 2 (`toNote`) and Task 7.
 4. **Kind picked, then type switched to learn and sent:** no kind is sent; switching back to event
    shows the kind row with nothing selected after a successful send. Pinned in Task 6.
-5. **Failed send:** the kind selection stays so the retry is identical; it resets only on success.
+5. **The dropped `trip` kind:** an agent that still sends `kind: 'trip'` gets a schema error naming
+   `kind`, and nothing is written; the guidance steers trips to `outing`. Pinned in Task 1 and Task 4.
+6. **Failed send:** the kind selection stays so the retry is identical; it resets only on success.
    Pinned in Task 6.
 
 ---
@@ -64,7 +67,7 @@ Firebase emulators (e2e).
 - Test: `backend/src/services/noteInput.test.ts`
 
 **Interfaces:**
-- Produces in `reviews.ts`: `export const NOTE_KINDS = ['party', 'trip', 'family', 'work'] as const`,
+- Produces in `reviews.ts`: `export const NOTE_KINDS = ['party', 'work', 'family', 'outing', 'hobby'] as const`,
   `export type NoteKind = (typeof NOTE_KINDS)[number]`, `Note.kind?: NoteKind`.
 - Produces in `noteInput.ts`:
   - `parseNoteInput(input: { type?: unknown; text?: unknown; kind?: unknown })` →
@@ -90,7 +93,8 @@ describe('parseNoteInput kind', () => {
     { type: 'event', text: 'x', kind: 'idea' },
     { type: 'event', text: 'x', kind: null },
     { type: 'event', text: 'x', kind: 'Party' },
-    { type: 'learn', text: 'x', kind: 'trip' },
+    { type: 'event', text: 'x', kind: 'trip' },
+    { type: 'learn', text: 'x', kind: 'outing' },
     { type: 'next', text: 'x', kind: 'work' },
   ])('rejects %j', (input) => {
     expect(parseNoteInput(input)).toEqual({ ok: false, error: 'Invalid kind' })
@@ -99,14 +103,14 @@ describe('parseNoteInput kind', () => {
 
 describe('parseNoteUpdate kind', () => {
   it.each([
-    [{ kind: 'trip' }, { kind: 'trip' }],
+    [{ kind: 'outing' }, { kind: 'outing' }],
     [{ kind: null }, { kind: null }],
     [{ type: 'event', kind: 'family' }, { type: 'event', kind: 'family' }],
     [{ type: 'learn', kind: null }, { type: 'learn', kind: null }],
   ])('accepts %j', (input, update) => {
     expect(parseNoteUpdate(input)).toEqual({ ok: true, update })
   })
-  it.each([{ kind: 'idea' }, { kind: 1 }, { type: 'learn', kind: 'trip' }, { type: 'next', kind: 'work' }])(
+  it.each([{ kind: 'idea' }, { kind: 1 }, { type: 'learn', kind: 'outing' }, { type: 'next', kind: 'work' }])(
     'rejects %j',
     (input) => expect(parseNoteUpdate(input)).toEqual({ ok: false, error: 'Invalid kind' })
   )
@@ -160,24 +164,24 @@ git commit -m "feat(backend): parse and validate event kinds"
   missing-note case to `{ status: 'not-found' }`. New cases:
   - `addNote` with `kind: 'party'` writes `{ type: 'event', text, source, createdAt, kind: 'party' }`;
     without kind the written object has no `kind` key.
-  - `listNotes` returns `kind: 'trip'` for a stored event with `kind: 'trip'`; no `kind` key for a
-    stored event with `kind: 'idea'` and for a stored learn note with `kind: 'trip'`.
+  - `listNotes` returns `kind: 'outing'` for a stored event with `kind: 'outing'`; no `kind` key for a
+    stored event with `kind: 'idea'` and for a stored learn note with `kind: 'outing'`.
   - stored `{ type: 'event', kind: 'party', ... }`:
-    - `{ kind: 'trip' }` → `tx.update(ref, { kind: 'trip' })`, note has `kind: 'trip'`.
+    - `{ kind: 'outing' }` → `tx.update(ref, { kind: 'outing' })`, note has `kind: 'outing'`.
     - `{ kind: null }` → `tx.update(ref, { kind: deleteSentinel })`, note has no `kind` key.
     - `{ type: 'learn' }` → `tx.update(ref, { type: 'learn', kind: deleteSentinel })`, note has no `kind`.
     - `{ text: 'x' }` → `tx.update(ref, { text: 'x' })`, note keeps `kind: 'party'`.
     - `{ moveTo: { year: 2026, month: 12 } }` → `tx.create` data includes `kind: 'party'`.
     - `{ type: 'learn', moveTo: { year: 2026, month: 12 } }` → created data has no `kind` key.
-  - stored `{ type: 'learn', ... }`: `{ kind: 'trip' }` → `{ status: 'kind-needs-event' }` and no
+  - stored `{ type: 'learn', ... }`: `{ kind: 'outing' }` → `{ status: 'kind-needs-event' }` and no
     `tx.update` / `tx.delete` / `tx.create`; `{ kind: null }` → `{ status: 'updated' }` with no write
-    (nothing to change); `{ type: 'event', kind: 'trip' }` → `tx.update(ref, { type: 'event', kind: 'trip' })`.
+    (nothing to change); `{ type: 'event', kind: 'outing' }` → `tx.update(ref, { type: 'event', kind: 'outing' })`.
 
 - [ ] **Step 2: Write the failing emulator tests** in `reviews.emulator.test.ts`:
   - `addNote` with `kind: 'family'` → `listNotes` returns it with `kind: 'family'`.
   - an event with `kind: 'work'` updated with `{ type: 'next' }` → the raw document (read with
     `getFirestore()`) has no `kind` field.
-  - an event with `kind: 'trip'` moved to another month → the target document has `kind: 'trip'`.
+  - an event with `kind: 'outing'` moved to another month → the target document has `kind: 'outing'`.
 
 - [ ] **Step 3: Run to verify they fail**
 
@@ -227,7 +231,7 @@ git commit -m "feat(backend): store event kinds and clear them when the type cha
   - `POST` with `{ type: 'event', text: 'Dinner', kind: 'party' }` → 201 and
     `addNote(2026, 11, { type: 'event', text: 'Dinner', source: 'app', kind: 'party' })`.
   - `POST` without kind → `addNote` called with an object that has no `kind` key.
-  - `POST` with `{ type: 'learn', text: 'x', kind: 'trip' }` and with `kind: 'idea'` → 400
+  - `POST` with `{ type: 'learn', text: 'x', kind: 'outing' }` and with `kind: 'idea'` → 400
     `{ error: 'Invalid kind' }`, `addNote` not called.
   - `PATCH` with `{ kind: null }` → `updateNote(2026, 11, 'n1', { kind: null })`.
   - `PATCH` when `updateNote` resolves `{ status: 'kind-needs-event' }` → 400 `{ error: 'Invalid kind' }`.
@@ -259,24 +263,32 @@ git commit -m "feat(backend): accept event kinds over REST"
 
 **Interfaces:**
 - Consumes: `NOTE_KINDS`, `parseNoteInput`, `parseNoteUpdate`, `UpdateNoteResult`.
-- Produces: `add_note` input `kind?: 'party' | 'trip' | 'family' | 'work'`; `update_note` input
-  `kind?: 'party' | 'trip' | 'family' | 'work' | null`. Description for both:
-  `Events only. party: 飲み会 (drinks or a party); trip; family; work.` plus, on `update_note`,
-  ` null clears it; changing type to learn or next clears it.` `ERRORS['Invalid kind']` =
-  `Invalid kind: must be party, trip, family or work, and only on an event`.
+- Produces: `add_note` input `kind?: 'party' | 'work' | 'family' | 'outing' | 'hobby'`; `update_note` input
+  `kind?: 'party' | 'work' | 'family' | 'outing' | 'hobby' | null`. The `kind` field description for
+  both is these lines, joined with `\n`:
+  ```
+  Optional, events only. Pick the one that fits best:
+  party: drinking parties (飲み会)
+  work: work events, including business trips
+  family: events centred on a family member
+  outing: places you go: trips, exhibitions, day outings
+  hobby: personal hobbies
+  ```
+  On `update_note` one more line: `null clears it; changing type to learn or next clears it.` `ERRORS['Invalid kind']` =
+  `Invalid kind: must be party, work, family, outing or hobby, and only on an event`.
 
 - [ ] **Step 1: Write the failing tests:**
   - `listTools`: `add_note` and `update_note` input schemas have a `kind` property whose JSON schema
-    lists exactly `['party', 'trip', 'family', 'work']` (for `update_note` also allows `null`), and the
-    description contains `Events only`.
+    lists exactly `['party', 'work', 'family', 'outing', 'hobby']` (for `update_note` also allows `null`), and the
+    description contains each of the five guidance lines above.
   - `add_note { year: 2026, month: 11, type: 'event', text: 'Dinner', kind: 'party' }` →
     `addNote(2026, 11, { type: 'event', text: 'Dinner', source: 'api', kind: 'party' })`.
-  - `add_note` with `type: 'learn', kind: 'trip'` → tool error with the exact kind message.
-  - `add_note` with `kind: 'idea'` → tool error whose text contains `kind`; `addNote` not called.
+  - `add_note` with `type: 'learn', kind: 'outing'` → tool error with the exact kind message.
+  - `add_note` with `kind: 'idea'` and with `kind: 'trip'` → tool error whose text contains `kind`; `addNote` not called.
   - `update_note { ..., kind: null }` → `updateNote(2026, 11, 'n1', { kind: null })`.
   - `update_note` when `updateNote` resolves `{ status: 'kind-needs-event' }` → tool error with the exact
     kind message.
-  - `list_notes` returns a note with `kind: 'trip'` unchanged in its JSON.
+  - `list_notes` returns a note with `kind: 'outing'` unchanged in its JSON.
 
 - [ ] **Step 2: Run to verify they fail**
 
@@ -308,7 +320,7 @@ git commit -m "feat(mcp): let agents set and clear event kinds"
 
 **Interfaces:**
 - Produces in `notes.ts`:
-  - `export const NOTE_KINDS = ['party', 'trip', 'family', 'work'] as const`, `export type NoteKind`.
+  - `export const NOTE_KINDS = ['party', 'work', 'family', 'outing', 'hobby'] as const`, `export type NoteKind`.
   - `export const KINDS: Record<NoteKind, { label: string; emoji: string }>` with the Global
     Constraints values.
   - `Note.kind?: NoteKind`.
@@ -317,11 +329,11 @@ git commit -m "feat(mcp): let agents set and clear event kinds"
   `NoteUpdate.kind?: NoteKind | null`.
 
 - [ ] **Step 1: Write the failing tests:**
-  - `applyUpdate(partyEvent, { text: 'x' })` keeps `kind: 'party'`; `{ kind: 'trip' }` sets it;
+  - `applyUpdate(partyEvent, { text: 'x' })` keeps `kind: 'party'`; `{ kind: 'outing' }` sets it;
     `{ kind: null }` returns a note with no `kind` key (`not.toHaveProperty('kind')`);
     `{ type: 'learn', kind: null }` → type learn, no `kind` key; `{ type: 'learn' }` alone → no `kind`.
-  - `KINDS.party` equals `{ label: '飲み会', emoji: '🍻' }` and `Object.keys(KINDS)` equals `NOTE_KINDS`.
-  - `api.addNote` with `kind: 'trip'` sends body `{ type: 'event', text: 'x', kind: 'trip' }`;
+  - `KINDS` equals `{ party: { label: 'Party', emoji: '🍻' }, work: { label: 'Work', emoji: '💼' }, family: { label: 'Family', emoji: '👨‍👩‍👧' }, outing: { label: 'Outing', emoji: '🎡' }, hobby: { label: 'Hobby', emoji: '🐟' } }` and `Object.keys(KINDS)` equals `NOTE_KINDS`.
+  - `api.addNote` with `kind: 'outing'` sends body `{ type: 'event', text: 'x', kind: 'outing' }`;
     `api.updateNote` with `{ kind: null }` sends body `{"kind":null}`.
 
 - [ ] **Step 2: Run to verify they fail**
@@ -359,16 +371,16 @@ git commit -m "feat(frontend): add event kinds to the note model"
   label, `aria-pressed` for the selection. Same chip styling as the type chips.
 
 - [ ] **Step 1: Write the failing tests:**
-  - With `event` selected, `getByRole('group', { name: 'Kind' })` has four buttons named
-    `飲み会`, `Trip`, `Family`, `Work`, all `aria-pressed="false"`; after clicking `learn` the group is
+  - With `event` selected, `getByRole('group', { name: 'Kind' })` has five buttons named, in order,
+    `Party`, `Work`, `Family`, `Outing`, `Hobby`, all `aria-pressed="false"`; after clicking `learn` the group is
     gone (`queryByRole('group', { name: 'Kind' })` is null).
-  - Click `飲み会` → pressed; click it again → not pressed; click `Trip` then `Work` → only `Work` pressed.
-  - Pick `Trip`, type `Paris`, send → `onAdd` called with `{ type: 'event', text: 'Paris', kind: 'trip' }`;
+  - Click `Party` → pressed; click it again → not pressed; click `Outing` then `Work` → only `Work` pressed.
+  - Pick `Outing`, type `Paris`, send → `onAdd` called with `{ type: 'event', text: 'Paris', kind: 'outing' }`;
     after it resolves, no kind button is pressed and `localStorage` has no key other than
     `owlet.lastNoteType`.
   - Send with no kind → `onAdd` called with `{ type: 'event', text: 'x' }` (no `kind` key).
-  - Pick `Trip`, click `learn`, send → `onAdd` called with `{ type: 'learn', text: 'x' }`.
-  - `onAdd` rejects → `Trip` is still pressed.
+  - Pick `Outing`, click `learn`, send → `onAdd` called with `{ type: 'learn', text: 'x' }`.
+  - `onAdd` rejects → `Outing` is still pressed.
   - Edit an event note with `kind: 'family'`: `Family` is pressed in the Kind group; click `Family`,
     Save → `onSave` gets `kind: null`; edit again, pick `Work`, Save → `kind: 'work'`.
   - Edit a learn note: no Kind group; Save → `onSave` gets `kind: null`. Edit an event with
@@ -407,11 +419,11 @@ git commit -m "feat(frontend): pick an event kind in the composer and edit sheet
 
 - [ ] **Step 1: Write the failing tests:**
   - Event `{ text: 'Team dinner', kind: 'party' }`: the edit button's `textContent` is
-    `🍻 Team dinner`, `getByRole('img', { name: '飲み会' })` exists, and the button is still named
+    `🍻 Team dinner`, `getByRole('img', { name: 'Party' })` exists, and the button is still named
     `Edit "Team dinner"`.
-  - Event `{ text: 'Trip\n- day 1', kind: 'trip' }`: button `textContent` is `✈️ Trip\n- day 1`.
-  - Event without kind: `textContent` is the text alone. A learn note carrying `kind: 'trip'` shows no
-    emoji (`queryByRole('img', { name: 'Trip' })` is null).
+  - Event `{ text: 'Trip\n- day 1', kind: 'outing' }`: button `textContent` is `🎡 Trip\n- day 1`.
+  - Event without kind: `textContent` is the text alone. A learn note carrying `kind: 'outing'` shows no
+    emoji (`queryByRole('img', { name: 'Outing' })` is null).
 
 - [ ] **Step 2: Run to verify they fail**
 
@@ -444,8 +456,8 @@ git commit -m "feat(frontend): show the event kind emoji in the list"
 - Consumes: Composer `onAdd` / `onSave` shapes (Task 6), `applyUpdate` (Task 5), `NoteUpdate.kind`.
 
 - [ ] **Step 1: Write the failing tests** (reuse the file's `openEdit` helper and API mocks):
-  - Adding with `Trip` picked calls `api.addNote(month, { type: 'event', text, kind: 'trip' })` and the
-    new row shows `✈️`.
+  - Adding with `Outing` picked calls `api.addNote(month, { type: 'event', text, kind: 'outing' })` and the
+    new row shows `🎡`.
   - Editing an event with `kind: 'party'`, picking `Work`, Save → `api.updateNote(month, id, { kind: 'work' })`;
     the row shows `💼` before the request resolves.
   - Editing it, clicking `learn`, Save → `api.updateNote(month, id, { type: 'learn', kind: null })`;
@@ -478,19 +490,19 @@ git commit -m "feat(frontend): save event kind changes from the edit sheet"
 
 **Files:**
 - Create: `e2e/tests/kinds.spec.ts`
-- Modify: `e2e/fixtures/mcp.ts` (`addNoteOverMcp` args gain `kind?: 'party' | 'trip' | 'family' | 'work'`)
+- Modify: `e2e/fixtures/mcp.ts` (`addNoteOverMcp` args gain `kind?: 'party' | 'work' | 'family' | 'outing' | 'hobby'`)
 
 Use months 2002-03 and 2002-04 (no existing spec uses 2002; check with
 `grep -rn "2002" e2e/tests` first). Unique text per run with `const run = Date.now()`.
 
 - [ ] **Step 1: Write the tests:**
-  - **App:** at `/2002/3`, click `event`, click `飲み会`, add `kind ${run}`; the row has
-    `getByRole('img', { name: '飲み会' })`; reload, still there. Open `Edit "kind ${run}"`, click
-    `Trip`, Save, reload → img `Trip`. Edit again, click `learn`, Save, reload → the row is in the
-    Learns region with no img named `Trip`.
+  - **App:** at `/2002/3`, click `event`, click `Party`, add `kind ${run}`; the row has
+    `getByRole('img', { name: 'Party' })`; reload, still there. Open `Edit "kind ${run}"`, click
+    `Hobby`, Save, reload → img `Hobby`. Edit again, click `learn`, Save, reload → the row is in the
+    Learns region with no img named `Hobby`.
   - **Agent:** `addNoteOverMcp` at 2002-04 with `type: 'event', kind: 'work'`; the body contains
     `\"kind\":\"work\"`; the app at `/2002/4` shows img `Work` on that row. Then `update_note` with
-    `kind: null`; after reload the row has no img `Work`. Then `add_note` with `type: 'learn', kind: 'trip'`
+    `kind: null`; after reload the row has no img `Work`. Then `add_note` with `type: 'learn', kind: 'outing'`
     returns `"isError":true`.
 
 - [ ] **Step 2: Run** with the recipe in Task 10 (or in CI). Expected: PASS for the new spec and all

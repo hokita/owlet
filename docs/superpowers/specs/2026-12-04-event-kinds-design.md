@@ -2,8 +2,8 @@
 
 ## Why
 
-A month's Events list mixes very different things: a drinking party, a trip, a family day, a work
-milestone. When looking back over a month, the owner wants to spot those at a glance without reading
+A month's Events list mixes very different things: a drinking party, a work event, a family day,
+an outing, a hobby. When looking back over a month, the owner wants to spot those at a glance without reading
 every line. A small, fixed set of kinds shown as an emoji in front of the event does that. The owner
 approved the design below on 2026-12-04; this document records it, plus the calls the orchestrator made,
 each marked **(orchestrator call)**.
@@ -12,12 +12,16 @@ each marked **(orchestrator call)**.
 
 - An event can have an optional kind from a fixed list:
 
-  | kind     | label  | emoji |
-  | -------- | ------ | ----- |
-  | `party`  | 飲み会 | 🍻    |
-  | `trip`   | Trip   | ✈️    |
-  | `family` | Family | 👪    |
-  | `work`   | Work   | 💼    |
+  | kind     | label  | emoji    | meaning                                            |
+  | -------- | ------ | -------- | -------------------------------------------------- |
+  | `party`  | Party  | 🍻       | drinking parties (飲み会)                          |
+  | `work`   | Work   | 💼       | work events, including business trips              |
+  | `family` | Family | 👨‍👩‍👧 | events centred on a family member                  |
+  | `outing` | Outing | 🎡       | places you go: trips, exhibitions, day outings     |
+  | `hobby`  | Hobby  | 🐟       | personal hobbies                                   |
+
+  The list was revised on 2026-12-04 after the owner looked at their data: there is no `trip` kind;
+  trips count as `outing` (business trips as `work`).
 
 - The kind is picked in the Composer when adding, changed or cleared in the edit sheet, and shown as an
   emoji before the event's text in the list.
@@ -49,14 +53,14 @@ Cancel). `NoteRow` renders the text as a full-width `Edit "<text>"` button.
 - **A. A second chip row for kinds, shown only while `event` is selected (chosen).** Learn and next look
   exactly as today; the kind is one optional tap after picking `event`, and the same row appears in the
   edit sheet.
-- **B. Kinds inside the type chip row** (`event`, `🍻`, `✈️`, … `learn`, `next`). One row, but it mixes
+- **B. Kinds inside the type chip row** (`event`, `🍻`, `💼`, … `learn`, `next`). One row, but it mixes
   two concepts, crowds the row on a phone and makes "event without a kind" unclear.
 - **C. Set the kind only after adding, from the edit sheet.** No Composer change, but every kind costs an
   extra tap-and-save, which defeats the "quick to log" goal.
 
 ## Design (as approved)
 
-- **Data.** Notes get an optional `kind` field, one of `party | trip | family | work`. Absent when unset;
+- **Data.** Notes get an optional `kind` field, one of `party | work | family | outing | hobby`. Absent when unset;
   never stored as `null`. Only events carry it.
 - **Composer.** When the `event` type chip is selected, a row of kind chips appears above the type chips:
   each chip shows the emoji, has the label as its accessible name, and uses `aria-pressed`. Tap selects,
@@ -67,7 +71,8 @@ Cancel). `NoteRow` renders the text as a full-width `Edit "<text>"` button.
 - **Edit sheet.** Shows the same kind row while the edit type is `event`, preloaded with the note's kind;
   it can change or clear it.
 - **MCP.** `add_note` takes an optional `kind`; `update_note` takes `kind` (a kind, or `null` to clear);
-  the schemas list the four kinds and say they apply to events only. `list_notes`, `add_note` and
+  the schemas list the five kinds and say they apply to events only, and the `kind` field description
+  gives the one-line meaning of each kind from the table above, so agents pick consistently. `list_notes`, `add_note` and
   `update_note` return `kind` when set.
 
 ## Orchestrator calls
