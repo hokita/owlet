@@ -4,12 +4,16 @@ import type { NoteUpdate } from './noteInput'
 export const NOTE_TYPES = ['event', 'learn', 'next'] as const
 export type NoteType = (typeof NOTE_TYPES)[number]
 
+export const NOTE_KINDS = ['party', 'work', 'family', 'outing', 'hobby'] as const
+export type NoteKind = (typeof NOTE_KINDS)[number]
+
 export type NoteSource = 'app' | 'api'
 
 export interface Note {
   id: string
   type: NoteType
   text: string
+  kind?: NoteKind
   source: NoteSource
   createdAt: string
 }

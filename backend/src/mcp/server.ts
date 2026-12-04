@@ -11,6 +11,8 @@ const MONTH_ERROR = 'Invalid month: year must be 2000–2100 and month 1–12'
 const ERRORS = {
   'Invalid type': 'Invalid type: must be event, learn or next',
   'Invalid text': 'Invalid text: must be 1–500 characters',
+  'Invalid kind':
+    'Invalid kind: must be party, work, family, outing or hobby, and only on an event',
 } as const
 
 const yearMonth = {
