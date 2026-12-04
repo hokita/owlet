@@ -1,4 +1,4 @@
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import Composer from './Composer'
@@ -328,6 +328,7 @@ describe('Composer', () => {
       expect(onSave).toHaveBeenCalledWith({
         type: 'next',
         text: 'Trip!',
+        kind: null,
         month: { year: 2026, month: 12 },
       })
     })
@@ -426,6 +427,120 @@ describe('Composer', () => {
       fireEvent.click(screen.getByRole('button', { name: 'next' }))
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect(localStorage.getItem(LAST_TYPE_KEY)).toBe('event')
+    })
+  })
+
+  describe('kinds', () => {
+    const kindGroup = () => screen.queryByRole('group', { name: 'Kind' })
+    const kindButton = (name: string) => screen.getByRole('button', { name })
+    const pressedKinds = () =>
+      ['Party', 'Work', 'Family', 'Outing', 'Hobby'].filter(
+        (name) => kindButton(name).getAttribute('aria-pressed') === 'true'
+      )
+
+    it('shows the five kinds while event is selected', () => {
+      render(composer())
+      const buttons = within(kindGroup() as HTMLElement).getAllByRole('button')
+      expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Party',
+        'Work',
+        'Family',
+        'Outing',
+        'Hobby',
+      ])
+      expect(buttons.map((b) => b.textContent)).toEqual(['🍻', '💼', '👨‍👩‍👧', '🎡', '🐟'])
+      expect(pressedKinds()).toEqual([])
+      fireEvent.click(screen.getByRole('button', { name: 'learn' }))
+      expect(kindGroup()).toBeNull()
+    })
+
+    it('selects one kind and toggles it off', () => {
+      render(composer())
+      fireEvent.click(kindButton('Party'))
+      expect(pressedKinds()).toEqual(['Party'])
+      fireEvent.click(kindButton('Party'))
+      expect(pressedKinds()).toEqual([])
+      fireEvent.click(kindButton('Outing'))
+      fireEvent.click(kindButton('Work'))
+      expect(pressedKinds()).toEqual(['Work'])
+    })
+
+    it('sends the kind and resets it after a successful send', async () => {
+      const onAdd = vi.fn().mockResolvedValue(undefined)
+      render(composer({ onAdd }))
+      fireEvent.click(kindButton('Outing'))
+      type('Paris')
+      fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
+      expect(onAdd).toHaveBeenCalledWith({ type: 'event', text: 'Paris', kind: 'outing' })
+      await waitFor(() => expect(pressedKinds()).toEqual([]))
+      expect(Object.keys(localStorage)).toEqual([LAST_TYPE_KEY])
+    })
+
+    it('sends no kind key without a kind', () => {
+      const onAdd = vi.fn().mockResolvedValue(undefined)
+      render(composer({ onAdd }))
+      type('x')
+      fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
+      expect(onAdd.mock.calls[0][0]).toEqual({ type: 'event', text: 'x' })
+      expect(onAdd.mock.calls[0][0]).not.toHaveProperty('kind')
+    })
+
+    it('does not send a kind picked before switching to learn', () => {
+      const onAdd = vi.fn().mockResolvedValue(undefined)
+      render(composer({ onAdd }))
+      fireEvent.click(kindButton('Outing'))
+      fireEvent.click(screen.getByRole('button', { name: 'learn' }))
+      type('x')
+      fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
+      expect(onAdd.mock.calls[0][0]).toEqual({ type: 'learn', text: 'x' })
+    })
+
+    it('keeps the kind when adding fails', async () => {
+      const onAdd = vi.fn().mockRejectedValue(new Error('offline'))
+      render(composer({ onAdd }))
+      fireEvent.click(kindButton('Outing'))
+      type('x')
+      fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
+      await waitFor(() => expect(onAdd).toHaveBeenCalled())
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Add note' })).not.toBeDisabled()
+      )
+      expect(pressedKinds()).toEqual(['Outing'])
+    })
+
+    describe('editing', () => {
+      const family: Note = { ...run, kind: 'family' }
+
+      it("loads the note's kind, clears it and changes it", () => {
+        const onSave = vi.fn()
+        const { rerender } = render(composer({ editing: family, onSave }))
+        expect(pressedKinds()).toEqual(['Family'])
+        fireEvent.click(kindButton('Family'))
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+        expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ kind: null }))
+
+        rerender(composer({ editing: null, onSave }))
+        rerender(composer({ editing: family, onSave }))
+        fireEvent.click(kindButton('Work'))
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+        expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'work' }))
+      })
+
+      it('shows no kinds for a learn note and saves kind null', () => {
+        const onSave = vi.fn()
+        render(composer({ editing: trip, onSave }))
+        expect(kindGroup()).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ kind: null }))
+      })
+
+      it('saves kind null when the type changes to next', () => {
+        const onSave = vi.fn()
+        render(composer({ editing: { ...run, kind: 'party' }, onSave }))
+        fireEvent.click(screen.getByRole('button', { name: 'next' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ type: 'next', kind: null }))
+      })
     })
   })
 })

@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { MONTH_INPUT_MAX, MONTH_INPUT_MIN, parseMonthInput, toMonthInput } from '../month'
 import type { YearMonth } from '../month'
-import { NOTE_TYPES } from '../notes'
-import type { Note, NoteType } from '../notes'
+import { KINDS, NOTE_KINDS, NOTE_TYPES } from '../notes'
+import type { Note, NoteKind, NoteType } from '../notes'
 import { useAutoGrow } from '../useAutoGrow'
 import { useKeyboardInset } from '../useKeyboardInset'
 
@@ -35,10 +35,10 @@ function saveLastType(type: NoteType): boolean {
 }
 
 interface ComposerProps {
-  onAdd: (input: { type: NoteType; text: string }) => Promise<void>
+  onAdd: (input: { type: NoteType; text: string; kind?: NoteKind }) => Promise<void>
   editing: Note | null
   month: YearMonth
-  onSave: (input: { type: NoteType; text: string; month: YearMonth }) => void
+  onSave: (input: { type: NoteType; text: string; kind: NoteKind | null; month: YearMonth }) => void
   onCancel: () => void
   onHeightChange?: (height: number) => void
 }
@@ -52,10 +52,12 @@ export default function Composer({
   onHeightChange,
 }: ComposerProps) {
   const [type, setType] = useState<NoteType>(loadLastType)
+  const [kind, setKind] = useState<NoteKind | null>(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [editText, setEditText] = useState('')
   const [editType, setEditType] = useState<NoteType>('event')
+  const [editKind, setEditKind] = useState<NoteKind | null>(null)
   const [editMonth, setEditMonth] = useState('')
   const [loadedId, setLoadedId] = useState<string | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -72,6 +74,7 @@ export default function Composer({
     if (editing) {
       setEditText(editing.text)
       setEditType(editing.type)
+      setEditKind(editing.kind ?? null)
       setEditMonth(toMonthInput(month))
     }
   }
@@ -94,7 +97,12 @@ export default function Composer({
 
   function handleSave() {
     if (!canSave || !editedMonth) return
-    onSave({ type: editType, text: editText.trim(), month: editedMonth })
+    onSave({
+      type: editType,
+      text: editText.trim(),
+      kind: editType === 'event' ? editKind : null,
+      month: editedMonth,
+    })
   }
 
   function handleKeyDown(e: KeyboardEvent) {
@@ -118,12 +126,14 @@ export default function Composer({
     const trimmed = draft.trim()
     if (!trimmed || sending) return
     setSending(true)
-    const added = await (async () => onAdd({ type, text: trimmed }))().then(
+    const input = type === 'event' && kind ? { type, text: trimmed, kind } : { type, text: trimmed }
+    const added = await (async () => onAdd(input))().then(
       () => true,
       () => false
     )
     if (added) {
       setText((current) => (current === draft ? '' : current))
+      setKind(null)
       saveLastType(type)
     }
     setSending(false)
@@ -136,6 +146,8 @@ export default function Composer({
 
   const activeType = editing ? editType : type
   const setActiveType = editing ? setEditType : setType
+  const activeKind = editing ? editKind : kind
+  const setActiveKind = editing ? setEditKind : setKind
 
   return (
     <form
@@ -147,6 +159,26 @@ export default function Composer({
     >
       <div className="mx-auto flex max-w-2xl flex-col gap-2 px-4 pt-2 pb-2">
         {editing && <p className="text-xs text-gray-500">Editing</p>}
+        {activeType === 'event' && (
+          <div role="group" aria-label="Kind" className="flex gap-2">
+            {NOTE_KINDS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-label={KINDS[k].label}
+                aria-pressed={activeKind === k}
+                onClick={() => setActiveKind(activeKind === k ? null : k)}
+                className={`min-h-9 cursor-pointer rounded-full border px-3 text-base ${
+                  activeKind === k
+                    ? 'border-gray-900 bg-gray-900 text-white'
+                    : 'border-gray-300 bg-white text-gray-700'
+                }`}
+              >
+                {KINDS[k].emoji}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex gap-2">
           {NOTE_TYPES.map((t) => (
             <button
