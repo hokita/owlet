@@ -137,6 +137,133 @@ describe('owlet MCP server', () => {
     }
   })
 
+  describe('kinds', () => {
+    const KIND_GUIDANCE = [
+      'party: drinking parties (飲み会)',
+      'work: work events, including business trips',
+      'family: events centred on a family member',
+      'outing: places you go: trips, exhibitions, day outings',
+      'hobby: personal hobbies',
+    ]
+    const KIND_ERROR =
+      'Invalid kind: must be party, work, family, outing or hobby, and only on an event'
+
+    interface Schema {
+      enum?: unknown[]
+      type?: string
+      anyOf?: Schema[]
+      description?: string
+    }
+
+    function allowedValues(schema: Schema): unknown[] {
+      const own = schema.enum ?? (schema.type === 'null' ? [null] : [])
+      return [...own, ...(schema.anyOf ?? []).flatMap(allowedValues)]
+    }
+
+    async function kindSchema(tool: string): Promise<Schema> {
+      const { tools } = await (await connect()).listTools()
+      const props = tools.find((t) => t.name === tool)?.inputSchema.properties as Record<
+        string,
+        Schema
+      >
+      return props.kind
+    }
+
+    it('add_note lists the five kinds with guidance', async () => {
+      const schema = await kindSchema('add_note')
+      expect(allowedValues(schema)).toEqual(['party', 'work', 'family', 'outing', 'hobby'])
+      for (const line of KIND_GUIDANCE) expect(schema.description).toContain(line)
+    })
+
+    it('update_note lists the five kinds, allows null and says how to clear', async () => {
+      const schema = await kindSchema('update_note')
+      expect(allowedValues(schema)).toEqual(['party', 'work', 'family', 'outing', 'hobby', null])
+      for (const line of KIND_GUIDANCE) expect(schema.description).toContain(line)
+      expect(schema.description).toContain(
+        'null clears it; changing type to learn or next clears it.'
+      )
+    })
+
+    it('add_note saves the kind', async () => {
+      vi.mocked(addNote).mockResolvedValue(note as never)
+      const result = await (
+        await connect()
+      ).callTool({
+        name: 'add_note',
+        arguments: { year: 2026, month: 11, type: 'event', text: 'Dinner', kind: 'party' },
+      })
+      expect(result.isError).toBeFalsy()
+      expect(addNote).toHaveBeenCalledWith(2026, 11, {
+        type: 'event',
+        text: 'Dinner',
+        source: 'api',
+        kind: 'party',
+      })
+    })
+
+    it('add_note rejects a kind on a learn', async () => {
+      const result = await (
+        await connect()
+      ).callTool({
+        name: 'add_note',
+        arguments: { year: 2026, month: 11, type: 'learn', text: 'x', kind: 'outing' },
+      })
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toBe(KIND_ERROR)
+      expect(addNote).not.toHaveBeenCalled()
+    })
+
+    it.each(['idea', 'trip'])('add_note rejects the unknown kind %s', async (kind) => {
+      const result = await (
+        await connect()
+      ).callTool({
+        name: 'add_note',
+        arguments: { year: 2026, month: 11, type: 'event', text: 'x', kind },
+      })
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain('kind')
+      expect(addNote).not.toHaveBeenCalled()
+    })
+
+    it('update_note clears the kind with null', async () => {
+      vi.mocked(updateNote).mockResolvedValue({
+        status: 'updated',
+        year: 2026,
+        month: 11,
+        note,
+      } as never)
+      const result = await (
+        await connect()
+      ).callTool({
+        name: 'update_note',
+        arguments: { year: 2026, month: 11, id: 'n1', kind: null },
+      })
+      expect(result.isError).toBeFalsy()
+      expect(updateNote).toHaveBeenCalledWith(2026, 11, 'n1', { kind: null })
+    })
+
+    it('update_note reports a kind on a stored non-event', async () => {
+      vi.mocked(updateNote).mockResolvedValue({ status: 'kind-needs-event' })
+      const result = await (
+        await connect()
+      ).callTool({
+        name: 'update_note',
+        arguments: { year: 2026, month: 11, id: 'n1', kind: 'outing' },
+      })
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toBe(KIND_ERROR)
+    })
+
+    it('list_notes returns the kind', async () => {
+      const withKind = { ...note, type: 'event', kind: 'outing' }
+      vi.mocked(listNotes).mockResolvedValue([withKind] as never)
+      const result = await (
+        await connect()
+      ).callTool({ name: 'list_notes', arguments: { year: 2026, month: 11 } })
+      expect(JSON.parse(textOf(result)).notes).toEqual([withKind])
+    })
+  })
+
   it('add_note accepts exactly 500 characters', async () => {
     vi.mocked(addNote).mockResolvedValue(note as never)
     const result = await (

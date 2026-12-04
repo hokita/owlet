@@ -3,7 +3,14 @@ import { McpServer, createMcpHandler } from '@modelcontextprotocol/server'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import { z } from 'zod'
-import { NOTE_TYPES, addNote, deleteNote, listNotes, updateNote } from '../services/reviews'
+import {
+  NOTE_KINDS,
+  NOTE_TYPES,
+  addNote,
+  deleteNote,
+  listNotes,
+  updateNote,
+} from '../services/reviews'
 import { parseNoteId, parseNoteInput, parseNoteUpdate, parseYearMonth } from '../services/noteInput'
 import type { RateLimiter } from '../middleware/rateLimit'
 
@@ -14,6 +21,15 @@ const ERRORS = {
   'Invalid kind':
     'Invalid kind: must be party, work, family, outing or hobby, and only on an event',
 } as const
+
+const KIND_GUIDANCE = [
+  'Optional, events only. Pick the one that fits best:',
+  'party: drinking parties (飲み会)',
+  'work: work events, including business trips',
+  'family: events centred on a family member',
+  'outing: places you go: trips, exhibitions, day outings',
+  'hobby: personal hobbies',
+]
 
 const yearMonth = {
   year: z.number().int().describe('Year, 2000–2100'),
@@ -75,6 +91,7 @@ export function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): Mcp
           .enum(NOTE_TYPES)
           .describe('event: something that happened; learn: something learned; next: a next step'),
         text: z.string().describe('1–500 characters; line breaks allowed'),
+        kind: z.enum(NOTE_KINDS).optional().describe(KIND_GUIDANCE.join('\n')),
       }),
       annotations: { destructiveHint: false },
     },
@@ -87,6 +104,7 @@ export function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): Mcp
         type: input.type,
         text: input.text,
         source: 'api',
+        ...(input.kind && { kind: input.kind }),
       })
       return text(JSON.stringify(note))
     })
@@ -105,6 +123,15 @@ export function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): Mcp
           .optional()
           .describe('event: something that happened; learn: something learned; next: a next step'),
         text: z.string().optional().describe('1–500 characters; line breaks allowed'),
+        kind: z
+          .enum(NOTE_KINDS)
+          .nullable()
+          .optional()
+          .describe(
+            [...KIND_GUIDANCE, 'null clears it; changing type to learn or next clears it.'].join(
+              '\n'
+            )
+          ),
         moveTo: z.object(yearMonth).optional().describe('Month to move the note to'),
       }),
       annotations: { destructiveHint: true, idempotentHint: false },
