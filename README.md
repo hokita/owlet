@@ -113,11 +113,12 @@ Authorization: Bearer <token>
 
 It uses the API token above and accepts nothing else (no Firebase sign-in); a missing or wrong token gets `401`.
 
-| Tool          | Arguments                                                                              | Notes                                              |
-| ------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `list_notes`  | `year`, `month`                                                                        | Read-only                                          |
-| `add_note`    | `year`, `month`, `type` (`event` \| `learn` \| `next`), `text` (1–500 chars; line breaks allowed) | Same validation as the app; saved as an agent note |
-| `delete_note` | `year`, `month`, `id`                                                                  | Marked destructive, so the client asks first       |
+| Tool          | Arguments                                                                                                                                                                                          | Notes                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `list_notes`  | `year`, `month`                                                                                                                                                                                    | Read-only                                          |
+| `add_note`    | `year`, `month`, `type` (`event` \| `learn` \| `next`), `text` (1–500 chars; line breaks allowed), optional `kind` (events only: `party` \| `work` \| `family` \| `outing` \| `personal` \| `dev`) | Same validation as the app; saved as an agent note |
+| `update_note` | `year`, `month`, `id`, optional `type`, `text`, `kind` (a kind above, or `null` to clear), `moveTo` (`year`, `month`)                                                                              | Marked destructive; give only the fields to change |
+| `delete_note` | `year`, `month`, `id`                                                                                                                                                                              | Marked destructive, so the client asks first       |
 
 **Rate limit:** MCP tool calls are limited to 30 an hour. Protocol requests (`initialize`, `tools/list`) aren't counted. Over the limit, a tool call returns a tool error `Rate limit reached: try again in <N> seconds` (HTTP status stays 200).
 
