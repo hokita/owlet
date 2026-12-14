@@ -6,7 +6,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 
 vi.mock('../services/reviews', () => ({
   NOTE_TYPES: ['event', 'learn', 'next'],
-  NOTE_KINDS: ['party', 'work', 'family', 'outing', 'hobby'],
+  NOTE_KINDS: ['party', 'work', 'family', 'outing', 'personal', 'dev'],
   listNotes: vi.fn(),
   addNote: vi.fn(),
   deleteNote: vi.fn(),
@@ -140,13 +140,14 @@ describe('owlet MCP server', () => {
   describe('kinds', () => {
     const KIND_GUIDANCE = [
       'party: drinking parties (飲み会)',
-      'work: work events, including business trips',
+      'work: other job events such as meetings and business trips',
       'family: events centred on a family member',
       'outing: places you go: trips, exhibitions, day outings',
-      'hobby: personal hobbies',
+      'personal: personal events and hobbies (個人・趣味)',
+      'dev: development (開発): coding, building or shipping software, at work or personally',
     ]
     const KIND_ERROR =
-      'Invalid kind: must be party, work, family, outing or hobby, and only on an event'
+      "Invalid kind: must be party, work, family, outing, personal or dev, and only on an event ('hobby' is now 'personal')"
 
     interface Schema {
       enum?: unknown[]
@@ -169,15 +170,30 @@ describe('owlet MCP server', () => {
       return props.kind
     }
 
-    it('add_note lists the five kinds with guidance', async () => {
+    it('add_note lists the six kinds with guidance', async () => {
       const schema = await kindSchema('add_note')
-      expect(allowedValues(schema)).toEqual(['party', 'work', 'family', 'outing', 'hobby'])
+      expect(allowedValues(schema)).toEqual([
+        'party',
+        'work',
+        'family',
+        'outing',
+        'personal',
+        'dev',
+      ])
       for (const line of KIND_GUIDANCE) expect(schema.description).toContain(line)
     })
 
-    it('update_note lists the five kinds, allows null and says how to clear', async () => {
+    it('update_note lists the six kinds, allows null and says how to clear', async () => {
       const schema = await kindSchema('update_note')
-      expect(allowedValues(schema)).toEqual(['party', 'work', 'family', 'outing', 'hobby', null])
+      expect(allowedValues(schema)).toEqual([
+        'party',
+        'work',
+        'family',
+        'outing',
+        'personal',
+        'dev',
+        null,
+      ])
       for (const line of KIND_GUIDANCE) expect(schema.description).toContain(line)
       expect(schema.description).toContain(
         'null clears it; changing type to learn or next clears it.'
@@ -199,6 +215,36 @@ describe('owlet MCP server', () => {
         source: 'api',
         kind: 'party',
       })
+    })
+
+    it('add_note saves a dev kind', async () => {
+      vi.mocked(addNote).mockResolvedValue(note as never)
+      const result = await (
+        await connect()
+      ).callTool({
+        name: 'add_note',
+        arguments: { year: 2026, month: 11, type: 'event', text: 'Ship', kind: 'dev' },
+      })
+      expect(result.isError).toBeFalsy()
+      expect(addNote).toHaveBeenCalledWith(2026, 11, {
+        type: 'event',
+        text: 'Ship',
+        source: 'api',
+        kind: 'dev',
+      })
+    })
+
+    it.each([
+      ['add_note', { type: 'event', text: 'x' }],
+      ['update_note', { id: 'n1' }],
+    ])('%s rejects hobby and names personal', async (name, args) => {
+      const result = await (
+        await connect()
+      ).callTool({ name, arguments: { year: 2026, month: 11, ...args, kind: 'hobby' } })
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain("'hobby' is now 'personal'")
+      expect(addNote).not.toHaveBeenCalled()
+      expect(updateNote).not.toHaveBeenCalled()
     })
 
     it('add_note rejects a kind on a learn', async () => {
@@ -248,7 +294,7 @@ describe('owlet MCP server', () => {
         await connect()
       ).callTool({
         name: 'update_note',
-        arguments: { year: 2026, month: 11, id: 'n1', kind: 'outing' },
+        arguments: { year: 2026, month: 11, id: 'n1', kind: 'dev' },
       })
       expect(result.isError).toBe(true)
       expect(textOf(result)).toBe(KIND_ERROR)

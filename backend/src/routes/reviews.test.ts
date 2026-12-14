@@ -5,7 +5,7 @@ import type { RequestHandler } from 'express'
 
 vi.mock('../services/reviews', () => ({
   NOTE_TYPES: ['event', 'learn', 'next'],
-  NOTE_KINDS: ['party', 'work', 'family', 'outing', 'hobby'],
+  NOTE_KINDS: ['party', 'work', 'family', 'outing', 'personal', 'dev'],
   listNotes: vi.fn(),
   addNote: vi.fn(),
   deleteNote: vi.fn(),
@@ -133,6 +133,19 @@ describe('reviews routes', () => {
       })
     })
 
+    it('passes a dev kind through', async () => {
+      vi.mocked(addNote).mockResolvedValue(note as never)
+      await request(app)
+        .post('/api/reviews/2026/11/notes')
+        .send({ type: 'event', text: 'Ship', kind: 'dev' })
+      expect(addNote).toHaveBeenCalledWith(2026, 11, {
+        type: 'event',
+        text: 'Ship',
+        source: 'app',
+        kind: 'dev',
+      })
+    })
+
     it('passes no kind key without one', async () => {
       vi.mocked(addNote).mockResolvedValue(note as never)
       await request(app).post('/api/reviews/2026/11/notes').send({ type: 'event', text: 'x' })
@@ -143,6 +156,7 @@ describe('reviews routes', () => {
       { type: 'learn', text: 'x', kind: 'outing' },
       { type: 'event', text: 'x', kind: 'idea' },
       { type: 'event', text: 'x', kind: 'trip' },
+      { type: 'event', text: 'x', kind: 'hobby' },
     ])('rejects kind %j with 400', async (body) => {
       const res = await request(app).post('/api/reviews/2026/11/notes').send(body)
       expect(res.status).toBe(400)

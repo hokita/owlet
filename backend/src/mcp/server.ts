@@ -19,17 +19,20 @@ const ERRORS = {
   'Invalid type': 'Invalid type: must be event, learn or next',
   'Invalid text': 'Invalid text: must be 1–500 characters',
   'Invalid kind':
-    'Invalid kind: must be party, work, family, outing or hobby, and only on an event',
+    "Invalid kind: must be party, work, family, outing, personal or dev, and only on an event ('hobby' is now 'personal')",
 } as const
 
 const KIND_GUIDANCE = [
   'Optional, events only. Pick the one that fits best:',
   'party: drinking parties (飲み会)',
-  'work: work events, including business trips',
+  'work: other job events such as meetings and business trips',
   'family: events centred on a family member',
   'outing: places you go: trips, exhibitions, day outings',
-  'hobby: personal hobbies',
+  'personal: personal events and hobbies (個人・趣味)',
+  'dev: development (開発): coding, building or shipping software, at work or personally',
 ]
+
+const kindEnum = () => z.enum(NOTE_KINDS, { error: ERRORS['Invalid kind'] })
 
 const yearMonth = {
   year: z.number().int().describe('Year, 2000–2100'),
@@ -91,7 +94,7 @@ export function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): Mcp
           .enum(NOTE_TYPES)
           .describe('event: something that happened; learn: something learned; next: a next step'),
         text: z.string().describe('1–500 characters; line breaks allowed'),
-        kind: z.enum(NOTE_KINDS).optional().describe(KIND_GUIDANCE.join('\n')),
+        kind: kindEnum().optional().describe(KIND_GUIDANCE.join('\n')),
       }),
       annotations: { destructiveHint: false },
     },
@@ -123,8 +126,7 @@ export function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): Mcp
           .optional()
           .describe('event: something that happened; learn: something learned; next: a next step'),
         text: z.string().optional().describe('1–500 characters; line breaks allowed'),
-        kind: z
-          .enum(NOTE_KINDS)
+        kind: kindEnum()
           .nullable()
           .optional()
           .describe(
