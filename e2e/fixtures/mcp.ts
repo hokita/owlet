@@ -42,7 +42,7 @@ export async function addNoteOverMcp(
     month: number
     type: 'event' | 'learn' | 'next'
     text: string
-    kind?: 'party' | 'work' | 'family' | 'outing' | 'hobby'
+    kind?: 'party' | 'work' | 'family' | 'outing' | 'personal' | 'dev'
   }
 ): Promise<string> {
   return callMcpTool(request, 'add_note', args)
