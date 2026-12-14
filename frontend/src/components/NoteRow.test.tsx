@@ -183,6 +183,15 @@ describe('NoteRow', () => {
       )
     })
 
+    it.each([
+      ['personal', 'Personal', '🎨'],
+      ['dev', 'Dev', '💻'],
+    ] as const)('shows the %s emoji', (kind, label, emoji) => {
+      renderRow({ note: { ...note, kind } })
+      expect(editButton('Trip').textContent).toBe(`${emoji} Trip`)
+      expect(screen.getByRole('img', { name: label })).toHaveTextContent(emoji)
+    })
+
     it('shows the text alone without a kind', () => {
       renderRow()
       expect(editButton('Trip').textContent).toBe('Trip')

@@ -1155,6 +1155,43 @@ describe('MonthPage', () => {
       expect(mockApi.updateNote.mock.calls[0][2]).toEqual({ text: 'Trip!' })
     })
 
+    it('changes the kind to dev', async () => {
+      await renderLoaded([party])
+      mockApi.updateNote.mockReturnValue(new Promise(() => {}))
+      openEdit('Dinner')
+      fireEvent.click(screen.getByRole('button', { name: 'Dev' }))
+      save()
+      expect(mockApi.updateNote).toHaveBeenCalledWith(november, 'n1', { kind: 'dev' })
+      expect(within(rowOf('Dinner')).getByRole('img', { name: 'Dev' })).toBeInTheDocument()
+    })
+
+    describe('with a kind the app does not know', () => {
+      const legacy = { ...trip, text: 'Guitar', source: 'app', kind: 'hobby' }
+
+      it('shows the text without an emoji', async () => {
+        await renderLoaded([legacy])
+        expect(within(rowOf('Guitar')).queryByRole('img')).toBeNull()
+      })
+
+      it('opens the edit sheet with no kind pressed', async () => {
+        await renderLoaded([legacy])
+        openEdit('Guitar')
+        const kinds = within(screen.getByRole('group', { name: 'Kind' })).getAllByRole('button')
+        expect(kinds.filter((b) => b.getAttribute('aria-pressed') === 'true')).toEqual([])
+      })
+
+      it('sends no kind on a text-only edit', async () => {
+        await renderLoaded([legacy])
+        mockApi.updateNote.mockReturnValue(new Promise(() => {}))
+        openEdit('Guitar')
+        fireEvent.change(screen.getByRole('textbox', { name: 'Edit note' }), {
+          target: { value: 'Bass' },
+        })
+        save()
+        expect(mockApi.updateNote.mock.calls[0][2]).toEqual({ text: 'Bass' })
+      })
+    })
+
     it('puts the previous kind back when the save fails', async () => {
       await renderLoaded([party])
       mockApi.updateNote.mockRejectedValue(new Error('API error: 500'))
