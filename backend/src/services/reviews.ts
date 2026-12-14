@@ -5,8 +5,10 @@ import type { NoteUpdate } from './noteInput'
 export const NOTE_TYPES = ['event', 'learn', 'next'] as const
 export type NoteType = (typeof NOTE_TYPES)[number]
 
-export const NOTE_KINDS = ['party', 'work', 'family', 'outing', 'hobby'] as const
+export const NOTE_KINDS = ['party', 'work', 'family', 'outing', 'personal', 'dev'] as const
 export type NoteKind = (typeof NOTE_KINDS)[number]
+
+const KIND_RENAMES: ReadonlyMap<unknown, NoteKind> = new Map([['hobby', 'personal']])
 
 export type NoteSource = 'app' | 'api'
 
@@ -30,7 +32,8 @@ export type UpdateNoteResult =
   | { status: 'kind-needs-event' }
 
 function storedKind(data: FirebaseFirestore.DocumentData): NoteKind | undefined {
-  return data.type === 'event' && isNoteKind(data.kind) ? data.kind : undefined
+  if (data.type !== 'event') return undefined
+  return isNoteKind(data.kind) ? data.kind : KIND_RENAMES.get(data.kind)
 }
 
 function toNote(id: string, data: FirebaseFirestore.DocumentData): Note {

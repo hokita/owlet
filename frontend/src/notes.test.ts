@@ -71,13 +71,14 @@ describe('replaceNote', () => {
 })
 
 describe('KINDS', () => {
-  it('labels the five kinds in order', () => {
+  it('labels the six kinds in order', () => {
     expect(KINDS).toEqual({
       party: { label: 'Party', emoji: '🍻' },
       work: { label: 'Work', emoji: '💼' },
       family: { label: 'Family', emoji: '👨‍👩‍👧' },
       outing: { label: 'Outing', emoji: '🎡' },
-      hobby: { label: 'Hobby', emoji: '🐟' },
+      personal: { label: 'Personal', emoji: '🎨' },
+      dev: { label: 'Dev', emoji: '💻' },
     })
     expect(Object.keys(KINDS)).toEqual([...NOTE_KINDS])
   })

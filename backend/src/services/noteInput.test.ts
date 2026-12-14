@@ -164,6 +164,15 @@ describe('parseNoteInput kind', () => {
     })
   })
 
+  it.each(['personal', 'dev'])('accepts %s on an event', (kind) => {
+    expect(parseNoteInput({ type: 'event', text: 'x', kind })).toEqual({
+      ok: true,
+      type: 'event',
+      text: 'x',
+      kind,
+    })
+  })
+
   it('leaves kind out when not given', () => {
     expect(parseNoteInput({ type: 'event', text: 'x' })).toEqual({
       ok: true,
@@ -177,6 +186,9 @@ describe('parseNoteInput kind', () => {
     { type: 'event', text: 'x', kind: null },
     { type: 'event', text: 'x', kind: 'Party' },
     { type: 'event', text: 'x', kind: 'trip' },
+    { type: 'event', text: 'x', kind: 'hobby' },
+    { type: 'event', text: 'x', kind: 'Dev' },
+    { type: 'learn', text: 'x', kind: 'dev' },
     { type: 'learn', text: 'x', kind: 'outing' },
     { type: 'next', text: 'x', kind: 'work' },
   ])('rejects %j', (input) => {
@@ -188,6 +200,8 @@ describe('parseNoteUpdate kind', () => {
   it.each([
     [{ kind: 'outing' }, { kind: 'outing' }],
     [{ kind: null }, { kind: null }],
+    [{ kind: 'personal' }, { kind: 'personal' }],
+    [{ kind: 'dev' }, { kind: 'dev' }],
     [
       { type: 'event', kind: 'family' },
       { type: 'event', kind: 'family' },
@@ -204,6 +218,7 @@ describe('parseNoteUpdate kind', () => {
     { kind: 'idea' },
     { kind: 1 },
     { kind: 'trip' },
+    { kind: 'hobby' },
     { type: 'learn', kind: 'outing' },
     { type: 'next', kind: 'work' },
   ])('rejects %j', (input) => {

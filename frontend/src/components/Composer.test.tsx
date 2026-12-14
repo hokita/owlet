@@ -434,11 +434,11 @@ describe('Composer', () => {
     const kindGroup = () => screen.queryByRole('group', { name: 'Kind' })
     const kindButton = (name: string) => screen.getByRole('button', { name })
     const pressedKinds = () =>
-      ['Party', 'Work', 'Family', 'Outing', 'Hobby'].filter(
+      ['Party', 'Work', 'Family', 'Outing', 'Personal', 'Dev'].filter(
         (name) => kindButton(name).getAttribute('aria-pressed') === 'true'
       )
 
-    it('shows the five kinds while event is selected', () => {
+    it('shows the six kinds while event is selected', () => {
       render(composer())
       const buttons = within(kindGroup() as HTMLElement).getAllByRole('button')
       expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
@@ -446,9 +446,10 @@ describe('Composer', () => {
         'Work',
         'Family',
         'Outing',
-        'Hobby',
+        'Personal',
+        'Dev',
       ])
-      expect(buttons.map((b) => b.textContent)).toEqual(['🍻', '💼', '👨‍👩‍👧', '🎡', '🐟'])
+      expect(buttons.map((b) => b.textContent)).toEqual(['🍻', '💼', '👨‍👩‍👧', '🎡', '🎨', '💻'])
       expect(pressedKinds()).toEqual([])
       fireEvent.click(screen.getByRole('button', { name: 'learn' }))
       expect(kindGroup()).toBeNull()
@@ -474,6 +475,15 @@ describe('Composer', () => {
       expect(onAdd).toHaveBeenCalledWith({ type: 'event', text: 'Paris', kind: 'outing' })
       await waitFor(() => expect(pressedKinds()).toEqual([]))
       expect(Object.keys(localStorage)).toEqual([LAST_TYPE_KEY])
+    })
+
+    it('sends the dev kind', () => {
+      const onAdd = vi.fn().mockResolvedValue(undefined)
+      render(composer({ onAdd }))
+      fireEvent.click(kindButton('Dev'))
+      type('Ship')
+      fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
+      expect(onAdd).toHaveBeenCalledWith({ type: 'event', text: 'Ship', kind: 'dev' })
     })
 
     it('sends no kind key without a kind', () => {

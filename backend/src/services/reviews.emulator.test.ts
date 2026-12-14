@@ -170,6 +170,25 @@ describe('kinds', () => {
     expect(doc.data()).not.toHaveProperty('kind')
   })
 
+  it('keeps a stored hobby as personal through a text edit', async () => {
+    const ref = getFirestore().doc('reviews/2026-11/notes/legacy')
+    await ref.set({
+      type: 'event',
+      text: 'Guitar',
+      source: 'app',
+      createdAt: Timestamp.now(),
+      kind: 'hobby',
+    })
+
+    expect(await listNotes(2026, 11)).toEqual([
+      expect.objectContaining({ id: 'legacy', kind: 'personal' }),
+    ])
+
+    await updateNote(2026, 11, 'legacy', { text: 'Bass' })
+
+    expect((await stored('reviews/2026-11/notes/legacy')).get('kind')).toBe('personal')
+  })
+
   it('keeps the kind on a move', async () => {
     const note = await addNote(2026, 11, {
       type: 'event',

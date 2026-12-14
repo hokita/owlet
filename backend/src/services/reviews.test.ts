@@ -290,6 +290,57 @@ describe('kinds', () => {
     expect(c).not.toHaveProperty('kind')
   })
 
+  it('listNotes reads a stored hobby event as personal', async () => {
+    get.mockResolvedValue({
+      docs: [
+        { id: 'a', data: () => ({ type: 'event', text: 'a', createdAt: now, kind: 'hobby' }) },
+        { id: 'b', data: () => ({ type: 'event', text: 'b', createdAt: now, kind: 'dev' }) },
+        { id: 'c', data: () => ({ type: 'learn', text: 'c', createdAt: now, kind: 'hobby' }) },
+      ],
+    })
+
+    const [a, b, c] = await listNotes(2026, 11)
+
+    expect(a.kind).toBe('personal')
+    expect(b.kind).toBe('dev')
+    expect(c).not.toHaveProperty('kind')
+  })
+
+  describe('on a stored hobby event', () => {
+    beforeEach(() =>
+      stubStored({ type: 'event', text: 'Guitar', source: 'app', createdAt: now, kind: 'hobby' })
+    )
+
+    it('writes personal on a text edit', async () => {
+      const result = await updateNote(2026, 11, 'n1', { text: 'Bass' })
+
+      expect(tx.update).toHaveBeenCalledWith(ref, { text: 'Bass', kind: 'personal' })
+      expect(result).toMatchObject({ status: 'updated', note: { kind: 'personal' } })
+    })
+
+    it('writes personal on a move', async () => {
+      await updateNote(2026, 11, 'n1', { moveTo: { year: 2026, month: 12 } })
+
+      expect(tx.create).toHaveBeenCalledWith(
+        expect.objectContaining({ path: 'reviews/2026-12/notes/n1' }),
+        { type: 'event', text: 'Guitar', source: 'app', createdAt: now, kind: 'personal' }
+      )
+    })
+
+    it('clears it with null', async () => {
+      await updateNote(2026, 11, 'n1', { kind: null })
+
+      expect(tx.update).toHaveBeenCalledWith(ref, { kind: deleteSentinel })
+    })
+
+    it('sets dev', async () => {
+      const result = await updateNote(2026, 11, 'n1', { kind: 'dev' })
+
+      expect(tx.update).toHaveBeenCalledWith(ref, { kind: 'dev' })
+      expect(result).toMatchObject({ status: 'updated', note: { kind: 'dev' } })
+    })
+  })
+
   describe('on a stored party event', () => {
     beforeEach(() =>
       stubStored({ type: 'event', text: 'Dinner', source: 'app', createdAt: now, kind: 'party' })
