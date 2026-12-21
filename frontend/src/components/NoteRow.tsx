@@ -1,9 +1,6 @@
-import { useRef, useState } from 'react'
-import type { TouchEvent } from 'react'
 import { KINDS } from '../notes'
 import type { Note } from '../notes'
-
-const DELETE_THRESHOLD = 100
+import { useSwipeToDelete } from '../useSwipeToDelete'
 
 interface NoteRowProps {
   note: Note
@@ -14,45 +11,12 @@ interface NoteRowProps {
 }
 
 export default function NoteRow({ note, onDelete, onEdit, editing, editDisabled }: NoteRowProps) {
-  const [offset, setOffset] = useState(0)
-  const start = useRef<{ x: number; y: number } | null>(null)
-  const direction = useRef<'horizontal' | 'vertical' | null>(null)
-  const moved = useRef(false)
+  const swipe = useSwipeToDelete(onDelete)
+  const offset = swipe.offset
   const kind = note.type === 'event' && note.kind ? KINDS[note.kind] : null
 
-  function handleTouchStart(e: TouchEvent) {
-    const t = e.touches[0]
-    start.current = { x: t.clientX, y: t.clientY }
-    direction.current = null
-    moved.current = false
-  }
-
-  function handleTouchMove(e: TouchEvent) {
-    if (!start.current) return
-    const t = e.touches[0]
-    const dx = t.clientX - start.current.x
-    const dy = t.clientY - start.current.y
-    if (direction.current === null && Math.max(Math.abs(dx), Math.abs(dy)) > 8) {
-      direction.current = Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical'
-      moved.current = true
-    }
-    if (direction.current === 'horizontal') setOffset(Math.min(0, dx))
-  }
-
-  function resetGesture() {
-    start.current = null
-    direction.current = null
-    setOffset(0)
-  }
-
-  function handleTouchEnd() {
-    const shouldDelete = direction.current === 'horizontal' && offset <= -DELETE_THRESHOLD
-    resetGesture()
-    if (shouldDelete) onDelete()
-  }
-
   function handleEditClick() {
-    if (moved.current) return
+    if (swipe.dragged()) return
     onEdit()
   }
 
@@ -69,10 +33,7 @@ export default function NoteRow({ note, onDelete, onEdit, editing, editDisabled 
       </div>
       <div
         data-testid="note-row-content"
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={resetGesture}
+        {...swipe.handlers}
         style={{ transform: `translateX(${offset}px)` }}
         className={`relative flex min-h-11 items-start gap-2 px-4 py-2 touch-pan-y ${
           editing ? 'bg-blue-50' : 'bg-white'

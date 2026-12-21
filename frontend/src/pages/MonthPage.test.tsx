@@ -1,9 +1,26 @@
-import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react'
+import {
+  render as rtlRender,
+  screen,
+  fireEvent,
+  act,
+  within,
+  waitFor,
+} from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 
 const { mockSignOut, mockApi } = vi.hoisted(() => ({
   mockSignOut: vi.fn().mockResolvedValue(undefined),
-  mockApi: { getReview: vi.fn(), addNote: vi.fn(), deleteNote: vi.fn(), updateNote: vi.fn() },
+  mockApi: {
+    getReview: vi.fn(),
+    addNote: vi.fn(),
+    deleteNote: vi.fn(),
+    updateNote: vi.fn(),
+    getGoals: vi.fn(),
+    addGoal: vi.fn(),
+    updateGoal: vi.fn(),
+    deleteGoal: vi.fn(),
+  },
 }))
 
 vi.mock('firebase/auth', () => ({ signOut: mockSignOut }))
@@ -14,6 +31,11 @@ const { mockKeyboardInset } = vi.hoisted(() => ({ mockKeyboardInset: vi.fn(() =>
 vi.mock('../useKeyboardInset', () => ({ useKeyboardInset: mockKeyboardInset }))
 
 import MonthPage from './MonthPage'
+import GoalsProvider from '../GoalsProvider'
+
+function render(ui: ReactElement) {
+  return rtlRender(ui, { wrapper: GoalsProvider })
+}
 import {
   installFakeResizeObserver,
   setFormHeight,
@@ -83,6 +105,7 @@ describe('MonthPage', () => {
     vi.clearAllMocks()
     localStorage.clear()
     mockApi.deleteNote.mockResolvedValue(undefined)
+    mockApi.getGoals.mockImplementation(async (year: number) => ({ year, goals: [] }))
     mockKeyboardInset.mockReturnValue(0)
   })
 
@@ -320,10 +343,93 @@ describe('MonthPage', () => {
     expect(mockSignOut).toHaveBeenCalledWith({ name: 'auth' })
   })
 
+  it('sends a pending goal delete before signing out', async () => {
+    mockApi.getGoals.mockResolvedValue({
+      year: 2026,
+      goals: [{ id: 'g1', text: 'Run', source: 'app', createdAt: '2026-01-01T00:00:00.000Z' }],
+    })
+    await renderLoaded()
+    let finishDelete: () => void = () => {}
+    mockApi.deleteGoal.mockReturnValue(new Promise<void>((resolve) => (finishDelete = resolve)))
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete goal "Run"' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    expect(mockApi.deleteGoal).toHaveBeenCalledWith(2026, 'g1')
+    expect(mockSignOut).not.toHaveBeenCalled()
+
+    await act(async () => finishDelete())
+    expect(mockSignOut).toHaveBeenCalledWith({ name: 'auth' })
+  })
+
   it('signs out through Firebase', async () => {
     await renderLoaded([])
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     await waitFor(() => expect(mockSignOut).toHaveBeenCalledWith({ name: 'auth' }))
+  })
+
+  describe('goals', () => {
+    const goal = {
+      id: 'g1',
+      text: 'Run a half marathon',
+      source: 'app',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }
+    const december = { year: 2026, month: 12 }
+
+    it("shows the year's goals above Events", async () => {
+      mockApi.getGoals.mockResolvedValue({ year: 2026, goals: [goal] })
+      await renderLoaded()
+      const goals = section('2026 goals')
+      expect(await within(goals).findByText('Run a half marathon')).toBeInTheDocument()
+      expect(mockApi.getGoals).toHaveBeenCalledWith(2026)
+      expect(
+        goals.compareDocumentPosition(section('Events')) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+    })
+
+    it('loads the goals of the month year', async () => {
+      mockApi.getReview.mockResolvedValue({ year: 2027, month: 1, notes: [] })
+      render(<MonthPage month={{ year: 2027, month: 1 }} onNavigate={vi.fn()} />)
+      expect(await screen.findByRole('region', { name: '2027 goals' })).toBeInTheDocument()
+      expect(mockApi.getGoals).toHaveBeenCalledWith(2027)
+      expect(mockApi.getGoals).not.toHaveBeenCalledWith(2026)
+    })
+
+    it('keeps the notes when the goals fail to load', async () => {
+      mockApi.getGoals.mockRejectedValue(new Error('API error: 500'))
+      await renderLoaded()
+      expect(await within(section('2026 goals')).findByRole('alert')).toHaveTextContent(
+        "Couldn't load goals"
+      )
+      expect(within(section('Events')).getByText('Trip')).toBeInTheDocument()
+    })
+
+    it('a pull to refresh also refreshes the goals', async () => {
+      await renderLoaded()
+      await waitFor(() => expect(mockApi.getGoals).toHaveBeenCalledTimes(1))
+      mockApi.getGoals.mockResolvedValue({ year: 2026, goals: [goal] })
+      pull(200)
+      expect(await screen.findByText('Run a half marathon')).toBeInTheDocument()
+      expect(mockApi.getGoals).toHaveBeenCalledTimes(2)
+    })
+
+    it('in December links to planning next year', async () => {
+      const onNavigate = vi.fn()
+      mockApi.getReview.mockResolvedValue({ ...december, notes: [] })
+      render(<MonthPage month={december} onNavigate={onNavigate} />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Plan 2027 goals →' }))
+      expect(onNavigate).toHaveBeenCalledWith({ year: 2027, month: 1 })
+    })
+
+    it.each([
+      { year: 2026, month: 11 },
+      { year: 2027, month: 1 },
+    ])('has no planning link in $year-$month', async (month) => {
+      mockApi.getReview.mockResolvedValue({ ...month, notes: [] })
+      render(<MonthPage month={month} onNavigate={vi.fn()} />)
+      await screen.findByRole('region', { name: 'Events' })
+      expect(screen.queryByRole('button', { name: /^Plan .* goals/ })).toBeNull()
+    })
   })
 
   describe('pull to refresh', () => {
@@ -1019,6 +1125,14 @@ describe('MonthPage', () => {
 
       expect(await screen.findByText('Muse note')).toBeInTheDocument()
       expect(mockApi.getReview).toHaveBeenCalledTimes(2)
+    })
+
+    it('refreshes the goals too when coming back', async () => {
+      await renderLoaded()
+      await waitFor(() => expect(mockApi.getGoals).toHaveBeenCalledTimes(1))
+      advance(30_000)
+      returnToApp()
+      await waitFor(() => expect(mockApi.getGoals).toHaveBeenCalledTimes(2))
     })
 
     it('skips a return within 30 seconds of the load', async () => {
