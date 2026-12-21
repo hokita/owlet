@@ -4,6 +4,7 @@ import { authMiddleware } from './middleware/auth'
 import { apiTokenAuth, apiTokenMatcher } from './middleware/apiToken'
 import { createRateLimiter } from './middleware/rateLimit'
 import { createReviewsRouter } from './routes/reviews'
+import { createGoalsRouter } from './routes/goals'
 import { createMcpRequestHandler } from './mcp/server'
 
 const API_TOKEN_LIMIT_PER_HOUR = 30
@@ -19,6 +20,7 @@ export function createApp() {
     windowMs: 60 * 60 * 1000,
   })
   app.use('/api/reviews', createReviewsRouter({ userAuth: authMiddleware }))
+  app.use('/api/years', createGoalsRouter({ userAuth: authMiddleware }))
   app.all('/mcp', apiTokenAuth({ matches }), createMcpRequestHandler({ limiter: apiTokenLimiter }))
   return app
 }
