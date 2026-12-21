@@ -60,6 +60,81 @@ describe('useYearGoals', () => {
     expect(result.current.goals).toEqual([run])
   })
 
+  describe('adding the text of a goal with a change in progress', () => {
+    const fresh: Goal = {
+      id: 'g3',
+      text: 'Run',
+      source: 'app',
+      createdAt: '2026-12-03T00:00:00.000Z',
+    }
+
+    it('keeps the goal and cancels its unsent delete', async () => {
+      const { result } = await loaded()
+      vi.useFakeTimers()
+      act(() => result.current.remove(run))
+      mockApi.addGoal.mockResolvedValue(run)
+      await act(() => result.current.add('Run'))
+      expect(result.current.pendingDelete).toBeNull()
+      expect(result.current.goals).toEqual([run, read])
+      act(() => vi.advanceTimersByTime(6000))
+      expect(mockApi.deleteGoal).not.toHaveBeenCalled()
+      expect(result.current.goals).toEqual([run, read])
+    })
+
+    it('waits for an in-flight delete and adds a fresh goal', async () => {
+      const { result } = await loaded()
+      let deleted: () => void = () => {}
+      mockApi.deleteGoal.mockReturnValue(new Promise<void>((r) => (deleted = r)))
+      vi.useFakeTimers()
+      act(() => result.current.remove(run))
+      await act(async () => vi.advanceTimersByTime(5000))
+      mockApi.addGoal.mockResolvedValueOnce(run).mockResolvedValueOnce(fresh)
+      let adding: Promise<void> = Promise.resolve()
+      act(() => {
+        adding = result.current.add('Run')
+      })
+      await act(async () => {})
+      expect(mockApi.addGoal).toHaveBeenCalledTimes(1)
+      await act(async () => deleted())
+      await act(() => adding)
+      expect(mockApi.addGoal).toHaveBeenCalledTimes(2)
+      expect(result.current.goals).toEqual([read, fresh])
+    })
+
+    it('waits for an in-flight save and adds again', async () => {
+      const { result } = await loaded()
+      let saved: (goal: Goal) => void = () => {}
+      mockApi.updateGoal.mockReturnValue(new Promise((r) => (saved = r)))
+      act(() => result.current.save('g1', 'Run more'))
+      mockApi.addGoal.mockResolvedValueOnce(run).mockResolvedValueOnce(fresh)
+      let adding: Promise<void> = Promise.resolve()
+      act(() => {
+        adding = result.current.add('Run')
+      })
+      await act(async () => {})
+      expect(result.current.goals[0].text).toBe('Run more')
+      await act(async () => saved({ ...run, text: 'Run more' }))
+      await act(() => adding)
+      expect(mockApi.addGoal).toHaveBeenCalledTimes(2)
+      expect(result.current.goals).toEqual([{ ...run, text: 'Run more' }, read, fresh])
+    })
+
+    it('shows the goal again when it is added during a refresh after its delete', async () => {
+      const { result } = await loaded()
+      let refreshed: (value: unknown) => void = () => {}
+      mockApi.getGoals.mockReturnValue(new Promise((r) => (refreshed = r)))
+      vi.useFakeTimers()
+      act(() => result.current.remove(run))
+      act(() => {
+        void result.current.refresh()
+      })
+      mockApi.addGoal.mockResolvedValue(run)
+      await act(() => result.current.add('Run'))
+      await act(async () => refreshed({ year: 2027, goals: [run, read] }))
+      expect(result.current.goals).toEqual([run, read])
+    })
+  })
+
   it('explains a full year and rethrows', async () => {
     const { result } = await loaded([run])
     mockApi.addGoal.mockRejectedValue(new Error('API error: 409'))

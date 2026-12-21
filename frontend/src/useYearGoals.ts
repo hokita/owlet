@@ -37,8 +37,16 @@ export function useYearGoals(year: number): YearGoals {
     deleted: Set<string>
     edited: Set<string>
   } | null>(null)
+  const settling = useRef(new Map<string, Promise<void>>())
   const refreshing = useRef(false)
   const mounted = useRef(true)
+
+  const track = useCallback((id: string, work: Promise<void>): Promise<void> => {
+    settling.current.set(id, work)
+    return work.finally(() => {
+      if (settling.current.get(id) === work) settling.current.delete(id)
+    })
+  }, [])
 
   const sendPendingDelete = useCallback((): Promise<void> => {
     const current = pending.current
@@ -48,7 +56,7 @@ export function useYearGoals(year: number): YearGoals {
     setPendingDelete(null)
     const id = current.goal.id
     sendingDeletes.current.set(id, current)
-    return api
+    const work = api
       .deleteGoal(year, id)
       .catch((e: Error) => {
         localChanges.current?.deleted.delete(id)
@@ -57,7 +65,8 @@ export function useYearGoals(year: number): YearGoals {
         setError(`Could not delete: ${e.message}`)
       })
       .finally(() => sendingDeletes.current.delete(id))
-  }, [year])
+    return track(id, work)
+  }, [year, track])
 
   useEffect(() => {
     mounted.current = true
@@ -87,7 +96,18 @@ export function useYearGoals(year: number): YearGoals {
 
   async function add(text: string): Promise<void> {
     try {
-      const goal = await api.addGoal(year, text)
+      let goal = await api.addGoal(year, text)
+      const busy = settling.current.get(goal.id)
+      if (busy) {
+        await busy
+        goal = await api.addGoal(year, text)
+      }
+      if (pending.current?.goal.id === goal.id) {
+        clearTimeout(pending.current.timer)
+        pending.current = null
+        setPendingDelete(null)
+      }
+      localChanges.current?.deleted.delete(goal.id)
       localChanges.current?.added.add(goal.id)
       setGoals((prev) => mergeGoals(prev, [goal]))
       setError(null)
@@ -118,7 +138,7 @@ export function useYearGoals(year: number): YearGoals {
     localChanges.current?.edited.add(id)
     setGoals((prev) => replaceGoal(prev, { ...previous, text }))
     setSaving(id, true)
-    api
+    const work = api
       .updateGoal(year, id, text)
       .then((saved) => {
         if (!mounted.current) return
@@ -146,6 +166,7 @@ export function useYearGoals(year: number): YearGoals {
         setError(`Could not save: ${e.message}`)
       })
       .finally(() => setSaving(id, false))
+    void track(id, work)
   }
 
   function remove(goal: Goal) {
