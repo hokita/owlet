@@ -29,7 +29,7 @@ export function useYearGoals(year: number): YearGoals {
   const [error, setError] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Goal | null>(null)
   const pending = useRef<{ goal: Goal; timer: ReturnType<typeof setTimeout> } | null>(null)
-  const sendingDeletes = useRef(new Set<string>())
+  const sendingDeletes = useRef(new Map<string, { goal: Goal }>())
   const savingIds = useRef(new Set<string>())
   const [savingState, setSavingState] = useState<ReadonlySet<string>>(new Set())
   const localChanges = useRef<{
@@ -46,17 +46,17 @@ export function useYearGoals(year: number): YearGoals {
     clearTimeout(current.timer)
     pending.current = null
     setPendingDelete(null)
-    const { goal } = current
-    sendingDeletes.current.add(goal.id)
+    const id = current.goal.id
+    sendingDeletes.current.set(id, current)
     return api
-      .deleteGoal(year, goal.id)
+      .deleteGoal(year, id)
       .catch((e: Error) => {
-        localChanges.current?.deleted.delete(goal.id)
+        localChanges.current?.deleted.delete(id)
         if (!mounted.current) return
-        setGoals((prev) => mergeGoals(prev, [goal]))
+        setGoals((prev) => mergeGoals(prev, [current.goal]))
         setError(`Could not delete: ${e.message}`)
       })
-      .finally(() => sendingDeletes.current.delete(goal.id))
+      .finally(() => sendingDeletes.current.delete(id))
   }, [year])
 
   useEffect(() => {
@@ -108,6 +108,10 @@ export function useYearGoals(year: number): YearGoals {
     if (mounted.current) setSavingState(new Set(savingIds.current))
   }
 
+  function deletingCopy(id: string): { goal: Goal } | undefined {
+    return pending.current?.goal.id === id ? pending.current : sendingDeletes.current.get(id)
+  }
+
   function save(id: string, text: string) {
     const previous = goals.find((g) => g.id === id)
     if (!previous) return
@@ -119,7 +123,8 @@ export function useYearGoals(year: number): YearGoals {
       .then((saved) => {
         if (!mounted.current) return
         setGoals((prev) => replaceGoal(prev, saved))
-        if (pending.current?.goal.id === id) pending.current.goal = saved
+        const deleting = deletingCopy(id)
+        if (deleting) deleting.goal = saved
         setError(null)
       })
       .catch((e: Error) => {
@@ -136,7 +141,8 @@ export function useYearGoals(year: number): YearGoals {
           return
         }
         setGoals((prev) => replaceGoal(prev, previous))
-        if (pending.current?.goal.id === id) pending.current.goal = previous
+        const deleting = deletingCopy(id)
+        if (deleting) deleting.goal = previous
         setError(`Could not save: ${e.message}`)
       })
       .finally(() => setSaving(id, false))
@@ -163,7 +169,7 @@ export function useYearGoals(year: number): YearGoals {
   async function refresh(): Promise<void> {
     if (refreshing.current) return
     refreshing.current = true
-    const deleted = new Set(sendingDeletes.current)
+    const deleted = new Set(sendingDeletes.current.keys())
     if (pending.current) deleted.add(pending.current.goal.id)
     const local = { added: new Set<string>(), deleted, edited: new Set(savingIds.current) }
     localChanges.current = local

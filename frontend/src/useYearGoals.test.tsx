@@ -129,6 +129,22 @@ describe('useYearGoals', () => {
     expect(mockApi.deleteGoal).not.toHaveBeenCalled()
   })
 
+  it('restores the saved text when a delete sent during the save fails', async () => {
+    const { result } = await loaded()
+    let saved: (goal: Goal) => void = () => {}
+    mockApi.updateGoal.mockReturnValue(new Promise((r) => (saved = r)))
+    let failDelete: (e: Error) => void = () => {}
+    mockApi.deleteGoal.mockReturnValue(new Promise<void>((_r, reject) => (failDelete = reject)))
+    vi.useFakeTimers()
+    act(() => result.current.save('g1', 'Run more'))
+    act(() => result.current.remove({ ...run, text: 'Run more' }))
+    await act(async () => vi.advanceTimersByTime(5000))
+    expect(mockApi.deleteGoal).toHaveBeenCalledWith(2027, 'g1')
+    await act(async () => saved({ ...run, text: 'Run more (saved)' }))
+    await act(async () => failDelete(new Error('API error: 500')))
+    expect(result.current.goals).toEqual([{ ...run, text: 'Run more (saved)' }, read])
+  })
+
   describe('delete', () => {
     it('hides the goal and deletes it after 5 seconds', async () => {
       const { result } = await loaded()
