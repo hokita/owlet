@@ -1,4 +1,12 @@
-import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react'
+import {
+  render as rtlRender,
+  screen,
+  fireEvent,
+  act,
+  within,
+  waitFor,
+} from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 
 const { mockSignOut, mockApi } = vi.hoisted(() => ({
@@ -23,6 +31,11 @@ const { mockKeyboardInset } = vi.hoisted(() => ({ mockKeyboardInset: vi.fn(() =>
 vi.mock('../useKeyboardInset', () => ({ useKeyboardInset: mockKeyboardInset }))
 
 import MonthPage from './MonthPage'
+import GoalsProvider from '../GoalsProvider'
+
+function render(ui: ReactElement) {
+  return rtlRender(ui, { wrapper: GoalsProvider })
+}
 import {
   installFakeResizeObserver,
   setFormHeight,

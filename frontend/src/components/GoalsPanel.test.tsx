@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockApi } = vi.hoisted(() => ({
@@ -8,7 +7,7 @@ const { mockApi } = vi.hoisted(() => ({
 vi.mock('../api', () => ({ api: mockApi }))
 
 import GoalsPanel from './GoalsPanel'
-import type { GoalsPanelHandle } from './GoalsPanel'
+import GoalsProvider from '../GoalsProvider'
 import type { Goal } from '../goals'
 
 const run: Goal = { id: 'g1', text: 'Run', source: 'app', createdAt: '2026-12-01T00:00:00.000Z' }
@@ -21,10 +20,9 @@ const read: Goal = {
 
 async function renderLoaded(goals: Goal[] = [run, read]) {
   mockApi.getGoals.mockResolvedValue({ year: 2027, goals })
-  const ref = createRef<GoalsPanelHandle>()
-  const view = render(<GoalsPanel ref={ref} year={2027} />)
+  const view = render(<GoalsPanel year={2027} />, { wrapper: GoalsProvider })
   await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
-  return { ...view, ref }
+  return view
 }
 
 function panel() {
@@ -71,7 +69,7 @@ describe('GoalsPanel', () => {
 
   it('shows a load error with Retry', async () => {
     mockApi.getGoals.mockRejectedValueOnce(new Error('API error: 500'))
-    render(<GoalsPanel year={2027} />)
+    render(<GoalsPanel year={2027} />, { wrapper: GoalsProvider })
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load goals")
     mockApi.getGoals.mockResolvedValue({ year: 2027, goals: [run] })
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
@@ -300,12 +298,5 @@ describe('GoalsPanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
       expect(rows()).toEqual([])
     })
-  })
-
-  it('refreshes through its handle', async () => {
-    const { ref } = await renderLoaded([run])
-    mockApi.getGoals.mockResolvedValue({ year: 2027, goals: [run, read] })
-    await act(async () => ref.current?.refresh())
-    expect(rows()).toEqual(['Run', 'Read 24 books'])
   })
 })

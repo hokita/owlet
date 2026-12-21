@@ -7,6 +7,7 @@ const { mockApi } = vi.hoisted(() => ({
 vi.mock('./api', () => ({ api: mockApi }))
 
 import { useYearGoals } from './useYearGoals'
+import GoalsProvider from './GoalsProvider'
 import type { Goal } from './goals'
 
 const run: Goal = { id: 'g1', text: 'Run', source: 'app', createdAt: '2026-12-01T00:00:00.000Z' }
@@ -14,7 +15,7 @@ const read: Goal = { id: 'g2', text: 'Read', source: 'api', createdAt: '2026-12-
 
 async function loaded(goals: Goal[] = [run, read]) {
   mockApi.getGoals.mockResolvedValue({ year: 2027, goals })
-  const view = renderHook(() => useYearGoals(2027))
+  const view = renderHook(() => useYearGoals(2027), { wrapper: GoalsProvider })
   await waitFor(() => expect(view.result.current.loaded).toBe(true))
   return view
 }
@@ -37,7 +38,7 @@ describe('useYearGoals', () => {
 
   it('reports a failed load and retries', async () => {
     mockApi.getGoals.mockRejectedValueOnce(new Error('API error: 500'))
-    const { result } = renderHook(() => useYearGoals(2027))
+    const { result } = renderHook(() => useYearGoals(2027), { wrapper: GoalsProvider })
     await waitFor(() => expect(result.current.loadError).toBe(true))
     mockApi.getGoals.mockResolvedValue({ year: 2027, goals: [run] })
     act(() => result.current.retry())
@@ -275,7 +276,7 @@ describe('useYearGoals', () => {
       expect(mockApi.deleteGoal).not.toHaveBeenCalled()
     })
 
-    it('sends a pending delete when unmounted', async () => {
+    it('sends a pending delete at once when the provider goes away', async () => {
       const { result, unmount } = await loaded()
       act(() => result.current.remove(run))
       unmount()

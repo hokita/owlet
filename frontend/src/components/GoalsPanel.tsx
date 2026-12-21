@@ -1,15 +1,10 @@
-import { forwardRef, useImperativeHandle, useState } from 'react'
+import { useState } from 'react'
 import { useYearGoals } from '../useYearGoals'
 import type { Goal } from '../goals'
 import GoalEditor from './GoalEditor'
 import GoalRow from './GoalRow'
 
 const COLLAPSED_KEY = 'owlet.goalsCollapsed'
-
-export interface GoalsPanelHandle {
-  refresh: () => Promise<void>
-  flush: () => Promise<void>
-}
 
 function loadCollapsed(): boolean {
   try {
@@ -27,18 +22,13 @@ function saveCollapsed(collapsed: boolean) {
   }
 }
 
-const GoalsPanel = forwardRef<GoalsPanelHandle, { year: number }>(function GoalsPanel(
-  { year },
-  ref
-) {
+export default function GoalsPanel({ year }: { year: number }) {
   const goals = useYearGoals(year)
   const [collapsed, setCollapsed] = useState(loadCollapsed)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const headingId = `goals-${year}`
   const listId = `goals-${year}-list`
-
-  useImperativeHandle(ref, () => ({ refresh: goals.refresh, flush: goals.flush }))
 
   function toggle() {
     const next = !collapsed
@@ -156,6 +146,4 @@ const GoalsPanel = forwardRef<GoalsPanelHandle, { year: number }>(function Goals
       </div>
     </section>
   )
-})
-
-export default GoalsPanel
+}
