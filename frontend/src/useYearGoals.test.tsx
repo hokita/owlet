@@ -21,7 +21,7 @@ async function loaded(goals: Goal[] = [run, read]) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.resetAllMocks()
   mockApi.deleteGoal.mockResolvedValue(undefined)
 })
 
@@ -133,6 +133,118 @@ describe('useYearGoals', () => {
       await act(() => result.current.add('Run'))
       await act(async () => refreshed({ year: 2027, goals: [run, read] }))
       expect(result.current.goals).toEqual([run, read])
+    })
+  })
+
+  describe('a response never overwrites a local change made after its request started', () => {
+    const fresh: Goal = {
+      id: 'g3',
+      text: 'Run',
+      source: 'app',
+      createdAt: '2026-12-03T00:00:00.000Z',
+    }
+
+    function deferred<T>() {
+      let resolve: (value: T) => void = () => {}
+      let reject: (e: Error) => void = () => {}
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res
+        reject = rej
+      })
+      return { promise, resolve, reject }
+    }
+
+    it('add: a duplicate response does not undo an edit that finished during the POST', async () => {
+      const { result } = await loaded()
+      const patch = deferred<Goal>()
+      mockApi.updateGoal.mockReturnValue(patch.promise)
+      act(() => result.current.save('g1', 'Run more'))
+      const post = deferred<Goal>()
+      mockApi.addGoal.mockReturnValueOnce(post.promise).mockResolvedValueOnce(fresh)
+      let adding: Promise<void> = Promise.resolve()
+      act(() => {
+        adding = result.current.add('Run')
+      })
+      await act(async () => patch.resolve({ ...run, text: 'Run more' }))
+      await act(async () => post.resolve(run))
+      await act(() => adding)
+      expect(mockApi.addGoal).toHaveBeenCalledTimes(2)
+      expect(result.current.goals).toEqual([{ ...run, text: 'Run more' }, read, fresh])
+    })
+
+    it('add: a duplicate response does not bring back a goal deleted during the POST', async () => {
+      const { result } = await loaded()
+      const del = deferred<void>()
+      mockApi.deleteGoal.mockReturnValue(del.promise)
+      vi.useFakeTimers()
+      act(() => result.current.remove(run))
+      await act(async () => vi.advanceTimersByTime(5000))
+      vi.useRealTimers()
+      const post = deferred<Goal>()
+      mockApi.addGoal.mockReturnValueOnce(post.promise).mockResolvedValueOnce(fresh)
+      let adding: Promise<void> = Promise.resolve()
+      act(() => {
+        adding = result.current.add('Run')
+      })
+      await act(async () => del.resolve())
+      await act(async () => post.resolve(run))
+      await act(() => adding)
+      expect(result.current.goals).toEqual([read, fresh])
+    })
+
+    it('add: a goal undone during the POST is shown once', async () => {
+      const { result } = await loaded()
+      act(() => result.current.remove(run))
+      const post = deferred<Goal>()
+      mockApi.addGoal.mockReturnValueOnce(post.promise).mockResolvedValue(run)
+      let adding: Promise<void> = Promise.resolve()
+      act(() => {
+        adding = result.current.add('Run')
+      })
+      act(() => result.current.undo())
+      await act(async () => post.resolve(run))
+      await act(() => adding)
+      expect(result.current.goals).toEqual([run, read])
+      expect(result.current.pendingDelete).toBeNull()
+    })
+
+    it('save: a PATCH result does not show a goal deleted during the PATCH', async () => {
+      const { result } = await loaded()
+      const patch = deferred<Goal>()
+      mockApi.updateGoal.mockReturnValue(patch.promise)
+      act(() => result.current.save('g1', 'Run more'))
+      act(() => result.current.remove({ ...run, text: 'Run more' }))
+      await act(async () => patch.resolve({ ...run, text: 'Run more (saved)' }))
+      expect(result.current.goals).toEqual([read])
+      act(() => result.current.undo())
+      expect(result.current.goals).toEqual([{ ...run, text: 'Run more (saved)' }, read])
+    })
+
+    it('save: a failed PATCH does not show a goal deleted during the PATCH', async () => {
+      const { result } = await loaded()
+      const patch = deferred<Goal>()
+      mockApi.updateGoal.mockReturnValue(patch.promise)
+      act(() => result.current.save('g1', 'Run more'))
+      act(() => result.current.remove({ ...run, text: 'Run more' }))
+      await act(async () => patch.reject(new Error('API error: 500')))
+      expect(result.current.goals).toEqual([read])
+      act(() => result.current.undo())
+      expect(result.current.goals).toEqual([run, read])
+    })
+
+    it('refresh: a GET does not bring back a goal a save found gone during the GET', async () => {
+      const { result } = await loaded()
+      const patch = deferred<Goal>()
+      mockApi.updateGoal.mockReturnValue(patch.promise)
+      act(() => result.current.save('g1', 'Run more'))
+      const get = deferred<{ year: number; goals: Goal[] }>()
+      mockApi.getGoals.mockReturnValue(get.promise)
+      act(() => {
+        void result.current.refresh()
+      })
+      await act(async () => patch.reject(new Error('API error: 404')))
+      await act(async () => get.resolve({ year: 2027, goals: [run, read] }))
+      expect(result.current.goals).toEqual([read])
     })
   })
 

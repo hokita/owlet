@@ -1,5 +1,5 @@
 import { api } from './api'
-import { MAX_GOALS_PER_YEAR, applyGoalRefresh, mergeGoals, replaceGoal } from './goals'
+import { MAX_GOALS_PER_YEAR, mergeGoals, replaceGoal } from './goals'
 import type { Goal } from './goals'
 
 const UNDO_MS = 5000
@@ -42,7 +42,8 @@ export function createYearGoalsStore(year: number): YearGoalsStore {
   let pending: { goal: Goal; timer: ReturnType<typeof setTimeout> } | null = null
   const sendingDeletes = new Map<string, { goal: Goal }>()
   const settling = new Map<string, Promise<void>>()
-  let localChanges: { added: Set<string>; deleted: Set<string>; edited: Set<string> } | null = null
+  const changedAt = new Map<string, number>()
+  let clock = 0
   let refreshing = false
 
   function set(patch: Partial<YearGoalsState>) {
@@ -59,6 +60,20 @@ export function createYearGoalsStore(year: number): YearGoalsStore {
     if (saving) next.add(id)
     else next.delete(id)
     set({ savingIds: next })
+  }
+
+  function touch(id: string) {
+    clock += 1
+    changedAt.set(id, clock)
+  }
+
+  function untouchedSince(id: string, since: number): boolean {
+    return (changedAt.get(id) ?? 0) <= since
+  }
+
+  function writable(id: string, since: number): boolean {
+    const settled = pending?.goal.id !== id && !sendingDeletes.has(id) && !state.savingIds.has(id)
+    return settled && untouchedSince(id, since)
   }
 
   function track(id: string, work: Promise<void>): Promise<void> {
@@ -87,9 +102,10 @@ export function createYearGoalsStore(year: number): YearGoalsStore {
     sendingDeletes.set(id, current)
     const work = api
       .deleteGoal(year, id)
+      .then(() => touch(id))
       .catch((e: Error) => {
-        localChanges?.deleted.delete(id)
         setGoals((goals) => mergeGoals(goals, [current.goal]))
+        touch(id)
         set({ error: `Could not delete: ${e.message}` })
       })
       .finally(() => sendingDeletes.delete(id))
@@ -99,37 +115,37 @@ export function createYearGoalsStore(year: number): YearGoalsStore {
   async function refresh(): Promise<void> {
     if (refreshing) return
     refreshing = true
-    const deleted = new Set(sendingDeletes.keys())
-    if (pending) deleted.add(pending.goal.id)
-    const local = { added: new Set<string>(), deleted, edited: new Set(state.savingIds) }
-    localChanges = local
+    const since = clock
     try {
       const result = await api.getGoals(year)
-      set({
-        goals: applyGoalRefresh(state.goals, result.goals, local),
-        loaded: true,
-        loadError: false,
-      })
+      const incoming = result.goals.filter((g) => writable(g.id, since))
+      const kept = state.goals.filter((g) => !writable(g.id, since))
+      set({ goals: mergeGoals(kept, incoming), loaded: true, loadError: false })
     } catch {
       if (state.loaded) set({ error: "Couldn't refresh goals." })
       else set({ loadError: true })
     } finally {
       refreshing = false
-      localChanges = null
     }
+  }
+
+  async function post(text: string): Promise<{ goal: Goal; since: number }> {
+    const since = clock
+    return { goal: await api.addGoal(year, text), since }
   }
 
   async function add(text: string): Promise<void> {
     try {
-      let goal = await api.addGoal(year, text)
-      const busy = settling.get(goal.id)
-      if (busy) {
-        await busy
-        goal = await api.addGoal(year, text)
+      let { goal, since } = await post(text)
+      const deletedBeforeAdd = pending?.goal.id === goal.id && untouchedSince(goal.id, since)
+      if (deletedBeforeAdd) {
+        cancelPending()
+      } else if (!writable(goal.id, since)) {
+        await settling.get(goal.id)
+        ;({ goal, since } = await post(text))
+        if (!writable(goal.id, since)) return
       }
-      if (pending?.goal.id === goal.id) cancelPending()
-      localChanges?.deleted.delete(goal.id)
-      localChanges?.added.add(goal.id)
+      touch(goal.id)
       setGoals((goals) => mergeGoals(goals, [goal]))
       set({ error: null })
     } catch (e) {
@@ -147,28 +163,31 @@ export function createYearGoalsStore(year: number): YearGoalsStore {
   function save(id: string, text: string) {
     const previous = state.goals.find((g) => g.id === id)
     if (!previous) return
-    localChanges?.edited.add(id)
+    touch(id)
     setGoals((goals) => replaceGoal(goals, { ...previous, text }))
     setSaving(id, true)
+    const since = clock
     const work = api
       .updateGoal(year, id, text)
       .then((saved) => {
-        setGoals((goals) => replaceGoal(goals, saved))
+        if (untouchedSince(id, since)) setGoals((goals) => replaceGoal(goals, saved))
         const deleting = deletingCopy(id)
         if (deleting) deleting.goal = saved
+        touch(id)
         set({ error: null })
       })
       .catch((e: Error) => {
         if (e.message === 'API error: 404') {
-          localChanges?.deleted.add(id)
           setGoals((goals) => goals.filter((g) => g.id !== id))
           if (pending?.goal.id === id) cancelPending()
+          touch(id)
           set({ error: 'Could not save: the goal no longer exists' })
           return
         }
-        setGoals((goals) => replaceGoal(goals, previous))
+        if (untouchedSince(id, since)) setGoals((goals) => replaceGoal(goals, previous))
         const deleting = deletingCopy(id)
         if (deleting) deleting.goal = previous
+        touch(id)
         set({ error: `Could not save: ${e.message}` })
       })
       .finally(() => setSaving(id, false))
@@ -177,7 +196,7 @@ export function createYearGoalsStore(year: number): YearGoalsStore {
 
   function remove(goal: Goal) {
     void flush()
-    localChanges?.deleted.add(goal.id)
+    touch(goal.id)
     setGoals((goals) => goals.filter((g) => g.id !== goal.id))
     pending = { goal, timer: setTimeout(flush, UNDO_MS) }
     set({ pendingDelete: goal })
@@ -187,7 +206,7 @@ export function createYearGoalsStore(year: number): YearGoalsStore {
     const current = pending
     if (!current) return
     cancelPending()
-    localChanges?.deleted.delete(current.goal.id)
+    touch(current.goal.id)
     setGoals((goals) => mergeGoals(goals, [current.goal]))
   }
 

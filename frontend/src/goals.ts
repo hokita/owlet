@@ -24,18 +24,3 @@ export function replaceGoal(goals: Goal[], goal: Goal): Goal[] {
 export function goalTextLength(text: string): number {
   return text.trim().length
 }
-
-export interface LocalGoalChanges {
-  added: ReadonlySet<string>
-  deleted: ReadonlySet<string>
-  edited: ReadonlySet<string>
-}
-
-export function applyGoalRefresh(current: Goal[], server: Goal[], local: LocalGoalChanges): Goal[] {
-  return mergeGoals(
-    server.filter((g) => !local.deleted.has(g.id)),
-    current.filter(
-      (g) => !local.deleted.has(g.id) && (local.added.has(g.id) || local.edited.has(g.id))
-    )
-  )
-}
