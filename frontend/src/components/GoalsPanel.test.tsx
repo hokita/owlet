@@ -263,6 +263,23 @@ describe('GoalsPanel', () => {
       expect(localStorage.getItem('owlet.goalsCollapsed')).toBe('1')
     })
 
+    it('keeps typed text in open editors across Hide and Show', async () => {
+      await renderLoaded()
+      fireEvent.click(screen.getByRole('button', { name: '+ Add a goal for 2027' }))
+      fireEvent.change(screen.getByRole('textbox', { name: 'New goal' }), {
+        target: { value: 'Learn to swim' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Edit goal "Run"' }))
+      fireEvent.change(screen.getByRole('textbox', { name: 'Goal text' }), {
+        target: { value: 'Run more' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+      expect(screen.queryByRole('textbox', { name: 'New goal' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+      expect(screen.getByRole('textbox', { name: 'New goal' })).toHaveValue('Learn to swim')
+      expect(screen.getByRole('textbox', { name: 'Goal text' })).toHaveValue('Run more')
+    })
+
     it('starts collapsed when remembered', async () => {
       localStorage.setItem('owlet.goalsCollapsed', '1')
       await renderLoaded()

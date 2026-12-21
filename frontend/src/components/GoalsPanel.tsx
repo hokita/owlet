@@ -74,88 +74,86 @@ const GoalsPanel = forwardRef<GoalsPanelHandle, { year: number }>(function Goals
         </div>
       </div>
 
-      {!collapsed && (
-        <div id={listId}>
-          {goals.loadError && (
-            <div
-              role="alert"
-              className="mb-2 flex items-center justify-between gap-4 rounded-lg bg-red-50 py-1 pr-1 pl-4 text-sm text-red-700"
+      <div id={listId} hidden={collapsed}>
+        {goals.loadError && (
+          <div
+            role="alert"
+            className="mb-2 flex items-center justify-between gap-4 rounded-lg bg-red-50 py-1 pr-1 pl-4 text-sm text-red-700"
+          >
+            <span>Couldn&apos;t load goals</span>
+            <button
+              type="button"
+              onClick={goals.retry}
+              className="min-h-11 cursor-pointer rounded-lg px-4 font-semibold"
             >
-              <span>Couldn&apos;t load goals</span>
-              <button
-                type="button"
-                onClick={goals.retry}
-                className="min-h-11 cursor-pointer rounded-lg px-4 font-semibold"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-          {goals.error && (
-            <p role="alert" className="mb-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-              {goals.error}
-            </p>
-          )}
-          {!goals.loaded ? (
-            !goals.loadError && <p className="px-1 text-sm text-gray-500">Loading…</p>
-          ) : (
-            <>
-              {goals.goals.length === 0 && !goals.pendingDelete && (
-                <p className="mb-2 px-1 text-sm text-gray-400">No goals for {year} yet</p>
-              )}
-              <ul className="m-0 list-none overflow-hidden rounded-xl bg-white p-0 shadow-sm">
-                {goals.goals.map((goal) => (
-                  <GoalRow
-                    key={goal.id}
-                    goal={goal}
-                    editing={editingId === goal.id}
-                    editDisabled={goals.savingIds.has(goal.id)}
-                    onEdit={() => setEditingId(goal.id)}
-                    onSave={(text) => handleSave(goal, text)}
-                    onCancel={() => setEditingId(null)}
-                    onDelete={() => goals.remove(goal)}
-                  />
-                ))}
-                {goals.pendingDelete && (
-                  <li
-                    role="status"
-                    className="flex min-h-11 items-center justify-between border-b border-gray-100 bg-gray-900 py-1 pr-1 pl-4 text-sm text-white"
+              Retry
+            </button>
+          </div>
+        )}
+        {goals.error && (
+          <p role="alert" className="mb-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+            {goals.error}
+          </p>
+        )}
+        {!goals.loaded ? (
+          !goals.loadError && <p className="px-1 text-sm text-gray-500">Loading…</p>
+        ) : (
+          <>
+            {goals.goals.length === 0 && !goals.pendingDelete && (
+              <p className="mb-2 px-1 text-sm text-gray-400">No goals for {year} yet</p>
+            )}
+            <ul className="m-0 list-none overflow-hidden rounded-xl bg-white p-0 shadow-sm">
+              {goals.goals.map((goal) => (
+                <GoalRow
+                  key={goal.id}
+                  goal={goal}
+                  editing={editingId === goal.id}
+                  editDisabled={goals.savingIds.has(goal.id)}
+                  onEdit={() => setEditingId(goal.id)}
+                  onSave={(text) => handleSave(goal, text)}
+                  onCancel={() => setEditingId(null)}
+                  onDelete={() => goals.remove(goal)}
+                />
+              ))}
+              {goals.pendingDelete && (
+                <li
+                  role="status"
+                  className="flex min-h-11 items-center justify-between border-b border-gray-100 bg-gray-900 py-1 pr-1 pl-4 text-sm text-white"
+                >
+                  <span>Goal deleted</span>
+                  <button
+                    type="button"
+                    onClick={goals.undo}
+                    className="min-h-10 cursor-pointer rounded-full px-4 font-semibold text-yellow-300"
                   >
-                    <span>Goal deleted</span>
-                    <button
-                      type="button"
-                      onClick={goals.undo}
-                      className="min-h-10 cursor-pointer rounded-full px-4 font-semibold text-yellow-300"
-                    >
-                      Undo
-                    </button>
-                  </li>
-                )}
-                <li className={adding ? 'px-4 py-2' : 'px-4'}>
-                  {adding ? (
-                    <GoalEditor
-                      label="New goal"
-                      initial=""
-                      submitLabel="Add"
-                      onSubmit={goals.add}
-                      onCancel={() => setAdding(false)}
-                      clearOnSubmit
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setAdding(true)}
-                      className="min-h-11 w-full cursor-pointer text-left text-base text-blue-600"
-                    >
-                      + Add a goal for {year}
-                    </button>
-                  )}
+                    Undo
+                  </button>
                 </li>
-              </ul>
-            </>
-          )}
-        </div>
-      )}
+              )}
+              <li className={adding ? 'px-4 py-2' : 'px-4'}>
+                {adding ? (
+                  <GoalEditor
+                    label="New goal"
+                    initial=""
+                    submitLabel="Add"
+                    onSubmit={goals.add}
+                    onCancel={() => setAdding(false)}
+                    clearOnSubmit
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAdding(true)}
+                    className="min-h-11 w-full cursor-pointer text-left text-base text-blue-600"
+                  >
+                    + Add a goal for {year}
+                  </button>
+                )}
+              </li>
+            </ul>
+          </>
+        )}
+      </div>
     </section>
   )
 })
