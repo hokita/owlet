@@ -98,7 +98,7 @@ export default function GoalsPanel({ year }: { year: number }) {
                   key={goal.id}
                   goal={goal}
                   editing={editingId === goal.id}
-                  editDisabled={goals.savingIds.has(goal.id)}
+                  saving={goals.savingIds.has(goal.id)}
                   onEdit={() => setEditingId(goal.id)}
                   onSave={(text) => handleSave(goal, text)}
                   onCancel={() => setEditingId(null)}

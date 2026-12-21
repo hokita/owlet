@@ -3,13 +3,14 @@ import type { TouchEvent } from 'react'
 
 const DELETE_THRESHOLD = 100
 
-export function useSwipeToDelete(onDelete: () => void) {
+export function useSwipeToDelete(onDelete: () => void, enabled = true) {
   const [offset, setOffset] = useState(0)
   const start = useRef<{ x: number; y: number } | null>(null)
   const direction = useRef<'horizontal' | 'vertical' | null>(null)
   const moved = useRef(false)
 
   function onTouchStart(e: TouchEvent) {
+    if (!enabled) return
     const t = e.touches[0]
     start.current = { x: t.clientX, y: t.clientY }
     direction.current = null

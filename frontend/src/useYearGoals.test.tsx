@@ -208,30 +208,6 @@ describe('useYearGoals', () => {
       expect(result.current.pendingDelete).toBeNull()
     })
 
-    it('save: a PATCH result does not show a goal deleted during the PATCH', async () => {
-      const { result } = await loaded()
-      const patch = deferred<Goal>()
-      mockApi.updateGoal.mockReturnValue(patch.promise)
-      act(() => result.current.save('g1', 'Run more'))
-      act(() => result.current.remove({ ...run, text: 'Run more' }))
-      await act(async () => patch.resolve({ ...run, text: 'Run more (saved)' }))
-      expect(result.current.goals).toEqual([read])
-      act(() => result.current.undo())
-      expect(result.current.goals).toEqual([{ ...run, text: 'Run more (saved)' }, read])
-    })
-
-    it('save: a failed PATCH does not show a goal deleted during the PATCH', async () => {
-      const { result } = await loaded()
-      const patch = deferred<Goal>()
-      mockApi.updateGoal.mockReturnValue(patch.promise)
-      act(() => result.current.save('g1', 'Run more'))
-      act(() => result.current.remove({ ...run, text: 'Run more' }))
-      await act(async () => patch.reject(new Error('API error: 500')))
-      expect(result.current.goals).toEqual([read])
-      act(() => result.current.undo())
-      expect(result.current.goals).toEqual([run, read])
-    })
-
     it('refresh: a GET does not bring back a goal a save found gone during the GET', async () => {
       const { result } = await loaded()
       const patch = deferred<Goal>()
@@ -279,6 +255,29 @@ describe('useYearGoals', () => {
     expect(result.current.savingIds.has('g1')).toBe(false)
   })
 
+  it('rolls back a failed save even after a delete and undo were tried during it', async () => {
+    const { result } = await loaded()
+    let fail: (e: Error) => void = () => {}
+    mockApi.updateGoal.mockReturnValue(new Promise((_r, reject) => (fail = reject)))
+    act(() => result.current.save('g1', 'Run more'))
+    act(() => result.current.remove({ ...run, text: 'Run more' }))
+    act(() => result.current.undo())
+    await act(async () => fail(new Error('API error: 500')))
+    expect(result.current.goals).toEqual([run, read])
+  })
+
+  it('refuses to delete a goal while its save is in flight', async () => {
+    const { result } = await loaded()
+    mockApi.updateGoal.mockReturnValue(new Promise(() => {}))
+    vi.useFakeTimers()
+    act(() => result.current.save('g1', 'Run more'))
+    act(() => result.current.remove({ ...run, text: 'Run more' }))
+    expect(result.current.pendingDelete).toBeNull()
+    expect(result.current.goals.map((g) => g.id)).toEqual(['g1', 'g2'])
+    act(() => vi.advanceTimersByTime(6000))
+    expect(mockApi.deleteGoal).not.toHaveBeenCalled()
+  })
+
   it('clears the saving mark when a save fails', async () => {
     const { result } = await loaded()
     mockApi.updateGoal.mockRejectedValue(new Error('API error: 500'))
@@ -300,37 +299,6 @@ describe('useYearGoals', () => {
     await act(async () => result.current.save('g1', 'Run more'))
     expect(result.current.goals).toEqual([read])
     expect(result.current.error).toBe('Could not save: the goal no longer exists')
-  })
-
-  it('a save that finds the goal gone also drops its pending delete', async () => {
-    const { result } = await loaded()
-    let fail: (e: Error) => void = () => {}
-    mockApi.updateGoal.mockReturnValue(new Promise((_r, reject) => (fail = reject)))
-    vi.useFakeTimers()
-    act(() => result.current.save('g1', 'Run more'))
-    act(() => result.current.remove({ ...run, text: 'Run more' }))
-    await act(async () => fail(new Error('API error: 404')))
-    expect(result.current.pendingDelete).toBeNull()
-    act(() => result.current.undo())
-    expect(result.current.goals).toEqual([read])
-    act(() => vi.advanceTimersByTime(6000))
-    expect(mockApi.deleteGoal).not.toHaveBeenCalled()
-  })
-
-  it('restores the saved text when a delete sent during the save fails', async () => {
-    const { result } = await loaded()
-    let saved: (goal: Goal) => void = () => {}
-    mockApi.updateGoal.mockReturnValue(new Promise((r) => (saved = r)))
-    let failDelete: (e: Error) => void = () => {}
-    mockApi.deleteGoal.mockReturnValue(new Promise<void>((_r, reject) => (failDelete = reject)))
-    vi.useFakeTimers()
-    act(() => result.current.save('g1', 'Run more'))
-    act(() => result.current.remove({ ...run, text: 'Run more' }))
-    await act(async () => vi.advanceTimersByTime(5000))
-    expect(mockApi.deleteGoal).toHaveBeenCalledWith(2027, 'g1')
-    await act(async () => saved({ ...run, text: 'Run more (saved)' }))
-    await act(async () => failDelete(new Error('API error: 500')))
-    expect(result.current.goals).toEqual([{ ...run, text: 'Run more (saved)' }, read])
   })
 
   describe('delete', () => {

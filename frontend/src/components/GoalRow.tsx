@@ -5,7 +5,7 @@ import GoalEditor from './GoalEditor'
 interface GoalRowProps {
   goal: Goal
   editing: boolean
-  editDisabled: boolean
+  saving: boolean
   onEdit: () => void
   onSave: (text: string) => void
   onCancel: () => void
@@ -15,13 +15,13 @@ interface GoalRowProps {
 export default function GoalRow({
   goal,
   editing,
-  editDisabled,
+  saving,
   onEdit,
   onSave,
   onCancel,
   onDelete,
 }: GoalRowProps) {
-  const swipe = useSwipeToDelete(onDelete)
+  const swipe = useSwipeToDelete(onDelete, !saving)
 
   if (editing) {
     return (
@@ -64,7 +64,7 @@ export default function GoalRow({
         <button
           type="button"
           onClick={handleEditClick}
-          disabled={editDisabled}
+          disabled={saving}
           aria-label={`Edit goal "${goal.text}"`}
           className="min-w-0 flex-1 cursor-pointer rounded text-left text-base whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-blue-500"
         >
@@ -83,6 +83,7 @@ export default function GoalRow({
         <button
           type="button"
           onClick={onDelete}
+          disabled={saving}
           aria-label={`Delete goal "${goal.text}"`}
           className="shrink-0 cursor-pointer rounded px-2 py-1 text-sm text-red-600 opacity-0 hover:bg-red-50 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus:not-sr-only [@media(hover:none)]:focus:opacity-100"
         >

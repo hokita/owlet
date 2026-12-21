@@ -180,7 +180,7 @@ describe('GoalsPanel', () => {
       await waitFor(() => expect(rows()).toEqual(['Run a full marathon', 'Read 24 books']))
     })
 
-    it("can't be edited again until its save finishes", async () => {
+    it("can't be edited or deleted until its save finishes", async () => {
       await renderLoaded()
       let resolve: (goal: Goal) => void = () => {}
       mockApi.updateGoal.mockReturnValue(new Promise((r) => (resolve = r)))
@@ -190,8 +190,16 @@ describe('GoalsPanel', () => {
       expect(row).toBeDisabled()
       fireEvent.click(row)
       expect(screen.queryByRole('textbox', { name: 'Goal text' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Delete goal "Run more"' })).toBeDisabled()
+      const content = within(panel()).getAllByTestId('goal-row-content')[0]
+      fireEvent.touchStart(content, { touches: [{ clientX: 300, clientY: 10 }] })
+      fireEvent.touchMove(content, { touches: [{ clientX: 150, clientY: 12 }] })
+      fireEvent.touchEnd(content)
+      expect(rows()).toEqual(['Run more', 'Read 24 books'])
+      expect(screen.queryByRole('status')).toBeNull()
       await act(async () => resolve({ ...run, text: 'Run more' }))
       expect(screen.getByRole('button', { name: 'Edit goal "Run more"' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Delete goal "Run more"' })).toBeEnabled()
       expect(screen.getByRole('button', { name: 'Edit goal "Read 24 books"' })).toBeEnabled()
     })
 

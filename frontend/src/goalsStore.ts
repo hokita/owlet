@@ -40,7 +40,7 @@ export function createYearGoalsStore(year: number): YearGoalsStore {
   }
   const listeners = new Set<() => void>()
   let pending: { goal: Goal; timer: ReturnType<typeof setTimeout> } | null = null
-  const sendingDeletes = new Map<string, { goal: Goal }>()
+  const sendingDeletes = new Set<string>()
   const settling = new Map<string, Promise<void>>()
   const changedAt = new Map<string, number>()
   let clock = 0
@@ -90,16 +90,12 @@ export function createYearGoalsStore(year: number): YearGoalsStore {
     set({ pendingDelete: null })
   }
 
-  function deletingCopy(id: string): { goal: Goal } | undefined {
-    return pending?.goal.id === id ? pending : sendingDeletes.get(id)
-  }
-
   function flush(): Promise<void> {
     const current = pending
     if (!current) return Promise.resolve()
     cancelPending()
     const id = current.goal.id
-    sendingDeletes.set(id, current)
+    sendingDeletes.add(id)
     const work = api
       .deleteGoal(year, id)
       .then(() => touch(id))
@@ -166,27 +162,21 @@ export function createYearGoalsStore(year: number): YearGoalsStore {
     touch(id)
     setGoals((goals) => replaceGoal(goals, { ...previous, text }))
     setSaving(id, true)
-    const since = clock
     const work = api
       .updateGoal(year, id, text)
       .then((saved) => {
-        if (untouchedSince(id, since)) setGoals((goals) => replaceGoal(goals, saved))
-        const deleting = deletingCopy(id)
-        if (deleting) deleting.goal = saved
+        setGoals((goals) => replaceGoal(goals, saved))
         touch(id)
         set({ error: null })
       })
       .catch((e: Error) => {
         if (e.message === 'API error: 404') {
           setGoals((goals) => goals.filter((g) => g.id !== id))
-          if (pending?.goal.id === id) cancelPending()
           touch(id)
           set({ error: 'Could not save: the goal no longer exists' })
           return
         }
-        if (untouchedSince(id, since)) setGoals((goals) => replaceGoal(goals, previous))
-        const deleting = deletingCopy(id)
-        if (deleting) deleting.goal = previous
+        setGoals((goals) => replaceGoal(goals, previous))
         touch(id)
         set({ error: `Could not save: ${e.message}` })
       })
@@ -195,6 +185,7 @@ export function createYearGoalsStore(year: number): YearGoalsStore {
   }
 
   function remove(goal: Goal) {
+    if (state.savingIds.has(goal.id)) return
     void flush()
     touch(goal.id)
     setGoals((goals) => goals.filter((g) => g.id !== goal.id))
