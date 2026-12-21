@@ -182,6 +182,80 @@ describe('useYearGoals', () => {
       expect(result.current.goals).toEqual([run, read])
     })
 
+    function deferGoals() {
+      let resolve: (goals: Goal[]) => Promise<void> = async () => {}
+      mockApi.getGoals.mockReturnValue(
+        new Promise((r) => {
+          resolve = (goals) => act(async () => r({ year: 2027, goals }))
+        })
+      )
+      return { resolve: (goals: Goal[]) => resolve(goals) }
+    }
+
+    function startRefresh(result: { current: { refresh: () => Promise<void> } }) {
+      act(() => {
+        void result.current.refresh()
+      })
+    }
+
+    it('keeps an edit that finished while the refresh was in flight', async () => {
+      const { result } = await loaded()
+      const stale = deferGoals()
+      startRefresh(result)
+      mockApi.updateGoal.mockResolvedValue({ ...run, text: 'Run more' })
+      await act(async () => result.current.save('g1', 'Run more'))
+      await stale.resolve([run, read])
+      expect(result.current.goals[0].text).toBe('Run more')
+    })
+
+    it('keeps an edit that was in flight when the refresh started', async () => {
+      const { result } = await loaded()
+      let saved: (goal: Goal) => void = () => {}
+      mockApi.updateGoal.mockReturnValue(new Promise((r) => (saved = r)))
+      act(() => result.current.save('g1', 'Run more'))
+      const stale = deferGoals()
+      startRefresh(result)
+      await act(async () => saved({ ...run, text: 'Run more' }))
+      await stale.resolve([run, read])
+      expect(result.current.goals[0].text).toBe('Run more')
+    })
+
+    it('keeps a goal hidden whose delete finished while the refresh was in flight', async () => {
+      const { result } = await loaded()
+      vi.useFakeTimers()
+      const stale = deferGoals()
+      startRefresh(result)
+      act(() => result.current.remove(run))
+      await act(async () => vi.advanceTimersByTime(5000))
+      expect(mockApi.deleteGoal).toHaveBeenCalledWith(2027, 'g1')
+      await stale.resolve([run, read])
+      expect(result.current.goals).toEqual([read])
+    })
+
+    it('keeps a goal hidden whose delete was being sent when the refresh started', async () => {
+      const { result } = await loaded()
+      let deleted: () => void = () => {}
+      mockApi.deleteGoal.mockReturnValue(new Promise<void>((r) => (deleted = r)))
+      vi.useFakeTimers()
+      act(() => result.current.remove(run))
+      await act(async () => vi.advanceTimersByTime(5000))
+      const stale = deferGoals()
+      startRefresh(result)
+      await act(async () => deleted())
+      await stale.resolve([run, read])
+      expect(result.current.goals).toEqual([read])
+    })
+
+    it('shows a goal again when it is undone during the refresh', async () => {
+      const { result } = await loaded()
+      const stale = deferGoals()
+      startRefresh(result)
+      act(() => result.current.remove(run))
+      act(() => result.current.undo())
+      await stale.resolve([run, read])
+      expect(result.current.goals).toEqual([run, read])
+    })
+
     it('keeps an edit in flight', async () => {
       const { result } = await loaded()
       mockApi.updateGoal.mockReturnValue(new Promise(() => {}))
