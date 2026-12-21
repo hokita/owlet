@@ -108,6 +108,7 @@ const GoalsPanel = forwardRef<GoalsPanelHandle, { year: number }>(function Goals
                     key={goal.id}
                     goal={goal}
                     editing={editingId === goal.id}
+                    editDisabled={goals.savingIds.has(goal.id)}
                     onEdit={() => setEditingId(goal.id)}
                     onSave={(text) => handleSave(goal, text)}
                     onCancel={() => setEditingId(null)}

@@ -11,6 +11,7 @@ export interface YearGoals {
   loadError: boolean
   error: string | null
   pendingDelete: Goal | null
+  savingIds: ReadonlySet<string>
   add: (text: string) => Promise<void>
   save: (id: string, text: string) => void
   remove: (goal: Goal) => void
@@ -29,6 +30,7 @@ export function useYearGoals(year: number): YearGoals {
   const pending = useRef<{ goal: Goal; timer: ReturnType<typeof setTimeout> } | null>(null)
   const sendingDeletes = useRef(new Set<string>())
   const savingIds = useRef(new Set<string>())
+  const [savingState, setSavingState] = useState<ReadonlySet<string>>(new Set())
   const localChanges = useRef<{
     added: Set<string>
     deleted: Set<string>
@@ -99,12 +101,18 @@ export function useYearGoals(year: number): YearGoals {
     }
   }
 
+  function setSaving(id: string, saving: boolean) {
+    if (saving) savingIds.current.add(id)
+    else savingIds.current.delete(id)
+    if (mounted.current) setSavingState(new Set(savingIds.current))
+  }
+
   function save(id: string, text: string) {
     const previous = goals.find((g) => g.id === id)
     if (!previous) return
     localChanges.current?.edited.add(id)
     setGoals((prev) => replaceGoal(prev, { ...previous, text }))
-    savingIds.current.add(id)
+    setSaving(id, true)
     api
       .updateGoal(year, id, text)
       .then((saved) => {
@@ -125,7 +133,7 @@ export function useYearGoals(year: number): YearGoals {
         if (pending.current?.goal.id === id) pending.current.goal = previous
         setError(`Could not save: ${e.message}`)
       })
-      .finally(() => savingIds.current.delete(id))
+      .finally(() => setSaving(id, false))
   }
 
   function remove(goal: Goal) {
@@ -178,6 +186,7 @@ export function useYearGoals(year: number): YearGoals {
     loadError,
     error,
     pendingDelete,
+    savingIds: savingState,
     add,
     save,
     remove,

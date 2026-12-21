@@ -169,6 +169,21 @@ describe('GoalsPanel', () => {
       await waitFor(() => expect(rows()).toEqual(['Run a full marathon', 'Read 24 books']))
     })
 
+    it("can't be edited again until its save finishes", async () => {
+      await renderLoaded()
+      let resolve: (goal: Goal) => void = () => {}
+      mockApi.updateGoal.mockReturnValue(new Promise((r) => (resolve = r)))
+      fireEvent.change(openEdit('Run'), { target: { value: 'Run more' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      const row = screen.getByRole('button', { name: 'Edit goal "Run more"' })
+      expect(row).toBeDisabled()
+      fireEvent.click(row)
+      expect(screen.queryByRole('textbox', { name: 'Goal text' })).toBeNull()
+      await act(async () => resolve({ ...run, text: 'Run more' }))
+      expect(screen.getByRole('button', { name: 'Edit goal "Run more"' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Edit goal "Read 24 books"' })).toBeEnabled()
+    })
+
     it('sends nothing when the text is unchanged', async () => {
       await renderLoaded()
       openEdit('Run')

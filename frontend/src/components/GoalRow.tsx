@@ -5,6 +5,7 @@ import GoalEditor from './GoalEditor'
 interface GoalRowProps {
   goal: Goal
   editing: boolean
+  editDisabled: boolean
   onEdit: () => void
   onSave: (text: string) => void
   onCancel: () => void
@@ -14,6 +15,7 @@ interface GoalRowProps {
 export default function GoalRow({
   goal,
   editing,
+  editDisabled,
   onEdit,
   onSave,
   onCancel,
@@ -62,6 +64,7 @@ export default function GoalRow({
         <button
           type="button"
           onClick={handleEditClick}
+          disabled={editDisabled}
           aria-label={`Edit goal "${goal.text}"`}
           className="min-w-0 flex-1 cursor-pointer rounded text-left text-base whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-blue-500"
         >

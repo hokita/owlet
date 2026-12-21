@@ -80,6 +80,24 @@ describe('useYearGoals', () => {
     expect(result.current.goals[0]).toEqual({ ...run, text: 'Run more' })
   })
 
+  it('marks a goal as saving until its save finishes', async () => {
+    const { result } = await loaded()
+    let resolve: (goal: Goal) => void = () => {}
+    mockApi.updateGoal.mockReturnValue(new Promise((r) => (resolve = r)))
+    act(() => result.current.save('g1', 'Run more'))
+    expect(result.current.savingIds.has('g1')).toBe(true)
+    expect(result.current.savingIds.has('g2')).toBe(false)
+    await act(async () => resolve({ ...run, text: 'Run more' }))
+    expect(result.current.savingIds.has('g1')).toBe(false)
+  })
+
+  it('clears the saving mark when a save fails', async () => {
+    const { result } = await loaded()
+    mockApi.updateGoal.mockRejectedValue(new Error('API error: 500'))
+    await act(async () => result.current.save('g1', 'Run more'))
+    expect(result.current.savingIds.has('g1')).toBe(false)
+  })
+
   it('puts the old text back when a save fails', async () => {
     const { result } = await loaded()
     mockApi.updateGoal.mockRejectedValue(new Error('API error: 500'))
