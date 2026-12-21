@@ -11,10 +11,21 @@ import {
   listNotes,
   updateNote,
 } from '../services/reviews'
-import { parseNoteId, parseNoteInput, parseNoteUpdate, parseYearMonth } from '../services/noteInput'
+import {
+  parseNoteId,
+  parseNoteInput,
+  parseNoteUpdate,
+  parseYear,
+  parseYearMonth,
+} from '../services/noteInput'
+import { MAX_GOALS_PER_YEAR, addGoal, deleteGoal, listGoals, updateGoal } from '../services/goals'
+import { parseGoalId, parseGoalText } from '../services/goalInput'
 import type { RateLimiter } from '../middleware/rateLimit'
 
 const MONTH_ERROR = 'Invalid month: year must be 2000–2100 and month 1–12'
+const YEAR_ERROR = 'Invalid year: must be 2000–2100'
+const GOAL_TEXT_ERROR = 'Invalid text: must be 1–200 characters'
+const GOAL_ID = 'The goal id from list_goals'
 const ERRORS = {
   'Invalid type': 'Invalid type: must be event, learn or next',
   'Invalid text': 'Invalid text: must be 1–500 characters',
@@ -38,6 +49,8 @@ const yearMonth = {
   year: z.number().int().describe('Year, 2000–2100'),
   month: z.number().int().describe('Month, 1–12'),
 }
+
+const goalYear = { year: z.number().int().describe('Year, 2000–2100') }
 
 function text(value: string): CallToolResult {
   return { content: [{ type: 'text', text: value }] }
@@ -174,6 +187,84 @@ export function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): Mcp
       if (!id) return toolError('Invalid id')
       await deleteNote(ym.year, ym.month, id)
       return text(`Deleted note ${id}`)
+    })
+  )
+
+  server.registerTool(
+    'list_goals',
+    {
+      description: "List the owner's owlet goals for one year, in the order they were added.",
+      inputSchema: z.object(goalYear),
+      annotations: { readOnlyHint: true },
+    },
+    limited(limiter, 'Failed to list goals', async (args) => {
+      const year = parseYear(args.year)
+      if (year === null) return toolError(YEAR_ERROR)
+      return text(JSON.stringify({ year, goals: await listGoals(year) }))
+    })
+  )
+
+  server.registerTool(
+    'add_goal',
+    {
+      description: `Add one goal to a year in owlet (at most ${MAX_GOALS_PER_YEAR} a year). Adding text the year already has, ignoring case and surrounding space, returns that goal with status "exists" and adds nothing.`,
+      inputSchema: z.object({
+        ...goalYear,
+        text: z.string().describe('1–200 characters; one goal per call'),
+      }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    limited(limiter, 'Failed to add goal', async (args) => {
+      const year = parseYear(args.year)
+      if (year === null) return toolError(YEAR_ERROR)
+      const goalText = parseGoalText(args.text)
+      if (goalText === null) return toolError(GOAL_TEXT_ERROR)
+      const result = await addGoal(year, { text: goalText, source: 'api' })
+      if (result.status === 'full') {
+        return toolError(`Too many goals: ${year} already has ${MAX_GOALS_PER_YEAR}`)
+      }
+      return text(JSON.stringify(result))
+    })
+  )
+
+  server.registerTool(
+    'update_goal',
+    {
+      description: "Change a goal's text in owlet.",
+      inputSchema: z.object({
+        ...goalYear,
+        id: z.string().describe(GOAL_ID),
+        text: z.string().describe('1–200 characters'),
+      }),
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    limited(limiter, 'Failed to update goal', async (args) => {
+      const year = parseYear(args.year)
+      if (year === null) return toolError(YEAR_ERROR)
+      const id = parseGoalId(args.id)
+      if (!id) return toolError('Invalid id')
+      const goalText = parseGoalText(args.text)
+      if (goalText === null) return toolError(GOAL_TEXT_ERROR)
+      const result = await updateGoal(year, id, goalText)
+      if (result.status === 'not-found') return toolError('Goal not found')
+      return text(JSON.stringify({ year, goal: result.goal }))
+    })
+  )
+
+  server.registerTool(
+    'delete_goal',
+    {
+      description: 'Delete one goal from a year in owlet. This cannot be undone.',
+      inputSchema: z.object({ ...goalYear, id: z.string().describe(GOAL_ID) }),
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    limited(limiter, 'Failed to delete goal', async (args) => {
+      const year = parseYear(args.year)
+      if (year === null) return toolError(YEAR_ERROR)
+      const id = parseGoalId(args.id)
+      if (!id) return toolError('Invalid id')
+      await deleteGoal(year, id)
+      return text(`Deleted goal ${id}`)
     })
   )
 

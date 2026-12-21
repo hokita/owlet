@@ -47,3 +47,11 @@ export async function addNoteOverMcp(
 ): Promise<string> {
   return callMcpTool(request, 'add_note', args)
 }
+
+export async function callGoalTool<T>(
+  request: APIRequestContext,
+  name: 'list_goals' | 'add_goal' | 'update_goal' | 'delete_goal',
+  args: Record<string, unknown>
+): Promise<T> {
+  return JSON.parse(parseToolText(await callMcpTool(request, name, args))) as T
+}
