@@ -127,6 +127,11 @@ export function useYearGoals(year: number): YearGoals {
         if (e.message === 'API error: 404') {
           localChanges.current?.deleted.add(id)
           setGoals((prev) => prev.filter((g) => g.id !== id))
+          if (pending.current?.goal.id === id) {
+            clearTimeout(pending.current.timer)
+            pending.current = null
+            setPendingDelete(null)
+          }
           setError('Could not save: the goal no longer exists')
           return
         }

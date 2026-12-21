@@ -114,6 +114,21 @@ describe('useYearGoals', () => {
     expect(result.current.error).toBe('Could not save: the goal no longer exists')
   })
 
+  it('a save that finds the goal gone also drops its pending delete', async () => {
+    const { result } = await loaded()
+    let fail: (e: Error) => void = () => {}
+    mockApi.updateGoal.mockReturnValue(new Promise((_r, reject) => (fail = reject)))
+    vi.useFakeTimers()
+    act(() => result.current.save('g1', 'Run more'))
+    act(() => result.current.remove({ ...run, text: 'Run more' }))
+    await act(async () => fail(new Error('API error: 404')))
+    expect(result.current.pendingDelete).toBeNull()
+    act(() => result.current.undo())
+    expect(result.current.goals).toEqual([read])
+    act(() => vi.advanceTimersByTime(6000))
+    expect(mockApi.deleteGoal).not.toHaveBeenCalled()
+  })
+
   describe('delete', () => {
     it('hides the goal and deletes it after 5 seconds', async () => {
       const { result } = await loaded()
