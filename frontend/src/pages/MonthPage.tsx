@@ -10,6 +10,8 @@ import { applyRefresh, applyUpdate, mergeNotes, replaceNote } from '../notes'
 import type { Note, NoteKind, NoteType } from '../notes'
 import Composer from '../components/Composer'
 import NoteRow from '../components/NoteRow'
+import GoalsPanel from '../components/GoalsPanel'
+import type { GoalsPanelHandle } from '../components/GoalsPanel'
 import { useKeyboardInset } from '../useKeyboardInset'
 import { usePullToRefresh } from '../usePullToRefresh'
 import { useRefreshOnReturn } from '../useRefreshOnReturn'
@@ -62,6 +64,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
   } | null>(null)
   const mounted = useRef(true)
   const mainRef = useRef<HTMLElement>(null)
+  const goalsRef = useRef<GoalsPanelHandle>(null)
 
   const sendPendingDelete = useCallback((): Promise<void> => {
     const current = pending.current
@@ -111,6 +114,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
   function refresh() {
     if (inFlight.current) return
     inFlight.current = true
+    void goalsRef.current?.refresh()
     lastLoadStartedAt.current = Date.now()
     const deleted = new Set(sendingDeletes.current.keys())
     if (pending.current) deleted.add(pending.current.note.id)
@@ -349,6 +353,20 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
           <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
           </p>
+        )}
+
+        <GoalsPanel ref={goalsRef} year={month.year} />
+
+        {month.month === 12 && (
+          <div className="-mt-4 mb-6 px-1">
+            <button
+              type="button"
+              onClick={() => onNavigate({ year: month.year + 1, month: 1 })}
+              className="min-h-11 cursor-pointer text-sm font-medium text-blue-600"
+            >
+              Plan {month.year + 1} goals →
+            </button>
+          </div>
         )}
 
         {!loaded
