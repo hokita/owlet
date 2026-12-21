@@ -257,7 +257,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
   }
 
   async function handleSignOut() {
-    await sendPendingDelete()
+    await Promise.all([sendPendingDelete(), goalsRef.current?.flush()])
     await signOut(auth)
   }
 

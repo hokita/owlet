@@ -330,6 +330,24 @@ describe('MonthPage', () => {
     expect(mockSignOut).toHaveBeenCalledWith({ name: 'auth' })
   })
 
+  it('sends a pending goal delete before signing out', async () => {
+    mockApi.getGoals.mockResolvedValue({
+      year: 2026,
+      goals: [{ id: 'g1', text: 'Run', source: 'app', createdAt: '2026-01-01T00:00:00.000Z' }],
+    })
+    await renderLoaded()
+    let finishDelete: () => void = () => {}
+    mockApi.deleteGoal.mockReturnValue(new Promise<void>((resolve) => (finishDelete = resolve)))
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete goal "Run"' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    expect(mockApi.deleteGoal).toHaveBeenCalledWith(2026, 'g1')
+    expect(mockSignOut).not.toHaveBeenCalled()
+
+    await act(async () => finishDelete())
+    expect(mockSignOut).toHaveBeenCalledWith({ name: 'auth' })
+  })
+
   it('signs out through Firebase', async () => {
     await renderLoaded([])
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))

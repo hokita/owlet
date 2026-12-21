@@ -8,6 +8,7 @@ const COLLAPSED_KEY = 'owlet.goalsCollapsed'
 
 export interface GoalsPanelHandle {
   refresh: () => Promise<void>
+  flush: () => Promise<void>
 }
 
 function loadCollapsed(): boolean {
@@ -37,7 +38,7 @@ const GoalsPanel = forwardRef<GoalsPanelHandle, { year: number }>(function Goals
   const headingId = `goals-${year}`
   const listId = `goals-${year}-list`
 
-  useImperativeHandle(ref, () => ({ refresh: goals.refresh }))
+  useImperativeHandle(ref, () => ({ refresh: goals.refresh, flush: goals.flush }))
 
   function toggle() {
     const next = !collapsed

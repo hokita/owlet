@@ -147,6 +147,28 @@ describe('useYearGoals', () => {
       expect(result.current.pendingDelete).toEqual(read)
     })
 
+    it('flush sends a pending delete at once and resolves when it is done', async () => {
+      const { result } = await loaded()
+      let finish: () => void = () => {}
+      mockApi.deleteGoal.mockReturnValue(new Promise<void>((r) => (finish = r)))
+      act(() => result.current.remove(run))
+      let flushed = false
+      act(() => {
+        void result.current.flush().then(() => (flushed = true))
+      })
+      expect(mockApi.deleteGoal).toHaveBeenCalledWith(2027, 'g1')
+      expect(flushed).toBe(false)
+      await act(async () => finish())
+      expect(flushed).toBe(true)
+      expect(result.current.pendingDelete).toBeNull()
+    })
+
+    it('flush resolves at once with nothing pending', async () => {
+      const { result } = await loaded()
+      await act(() => result.current.flush())
+      expect(mockApi.deleteGoal).not.toHaveBeenCalled()
+    })
+
     it('sends a pending delete when unmounted', async () => {
       const { result, unmount } = await loaded()
       act(() => result.current.remove(run))

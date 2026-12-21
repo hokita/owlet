@@ -17,6 +17,7 @@ export interface YearGoals {
   remove: (goal: Goal) => void
   undo: () => void
   refresh: () => Promise<void>
+  flush: () => Promise<void>
   retry: () => void
 }
 
@@ -192,6 +193,7 @@ export function useYearGoals(year: number): YearGoals {
     remove,
     undo,
     refresh,
+    flush: sendPendingDelete,
     retry,
   }
 }
