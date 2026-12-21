@@ -4,6 +4,7 @@ import {
   parseNoteId,
   parseNoteInput,
   parseNoteUpdate,
+  parseYear,
   parseYearMonth,
 } from './noteInput'
 
@@ -22,6 +23,17 @@ describe('parseYearMonth', () => {
     ['2026', '1.5'],
   ])('rejects %s/%s', (year, month) => {
     expect(parseYearMonth(year, month)).toBeNull()
+  })
+})
+
+describe('parseYear', () => {
+  it('accepts numbers and numeric strings', () => {
+    expect(parseYear(2027)).toBe(2027)
+    expect(parseYear('2027')).toBe(2027)
+  })
+
+  it.each(['1999', '2101', '2027.5', 'abcd', ''])('rejects %j', (year) => {
+    expect(parseYear(year)).toBeNull()
   })
 })
 

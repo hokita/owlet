@@ -11,7 +11,16 @@ vi.mock('./services/reviews', () => ({
   deleteNote: vi.fn().mockResolvedValue(undefined),
 }))
 
+vi.mock('./services/goals', () => ({
+  MAX_GOALS_PER_YEAR: 20,
+  listGoals: vi.fn().mockResolvedValue([]),
+  addGoal: vi.fn(),
+  updateGoal: vi.fn(),
+  deleteGoal: vi.fn(),
+}))
+
 import { addNote, deleteNote, listNotes } from './services/reviews'
+import { addGoal, listGoals } from './services/goals'
 import { createApp } from './app'
 
 const TOKEN = 'k'.repeat(64)
@@ -37,6 +46,32 @@ describe('app', () => {
   it('GET /api/reviews without a token returns 401', async () => {
     const res = await request(createApp()).get('/api/reviews/2026/11')
     expect(res.status).toBe(401)
+  })
+
+  it('GET /api/years/:year/goals without a token returns 401', async () => {
+    const res = await request(createApp()).get('/api/years/2027/goals')
+    expect(res.status).toBe(401)
+    expect(listGoals).not.toHaveBeenCalled()
+  })
+
+  describe('goals with OWLET_API_TOKEN set', () => {
+    beforeEach(() => {
+      vi.stubEnv('OWLET_API_TOKEN', TOKEN)
+    })
+
+    it('rejects the API token for goals over REST', async () => {
+      const app = createApp()
+      expect(
+        (await request(app).get('/api/years/2027/goals').set('Authorization', bearer)).status
+      ).toBe(401)
+      const post = await request(app)
+        .post('/api/years/2027/goals')
+        .set('Authorization', bearer)
+        .send({ text: 'From an agent' })
+      expect(post.status).toBe(401)
+      expect(listGoals).not.toHaveBeenCalled()
+      expect(addGoal).not.toHaveBeenCalled()
+    })
   })
 
   describe('with OWLET_API_TOKEN set', () => {
