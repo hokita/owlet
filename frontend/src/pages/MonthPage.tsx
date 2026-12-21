@@ -358,7 +358,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
         <GoalsPanel ref={goalsRef} year={month.year} />
 
         {month.month === 12 && (
-          <div className="-mt-4 mb-6 px-1">
+          <div className="-mt-5 mb-3 px-1">
             <button
               type="button"
               onClick={() => onNavigate({ year: month.year + 1, month: 1 })}

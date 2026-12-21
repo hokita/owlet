@@ -52,7 +52,7 @@ const GoalsPanel = forwardRef<GoalsPanelHandle, { year: number }>(function Goals
 
   return (
     <section aria-labelledby={headingId} className="mb-6">
-      <div className="mb-2 flex items-center justify-between px-1">
+      <div className="-mt-3 flex items-center justify-between px-1">
         <h2
           id={headingId}
           className="m-0 text-xs font-semibold tracking-wider text-gray-500 uppercase"
@@ -129,7 +129,7 @@ const GoalsPanel = forwardRef<GoalsPanelHandle, { year: number }>(function Goals
                     </button>
                   </li>
                 )}
-                <li className="px-4 py-2">
+                <li className={adding ? 'px-4 py-2' : 'px-4'}>
                   {adding ? (
                     <GoalEditor
                       label="New goal"
