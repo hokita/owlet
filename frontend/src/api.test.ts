@@ -134,3 +134,53 @@ describe('api.updateNote', () => {
     )
   })
 })
+
+describe('goals', () => {
+  const goal = { id: 'g/1', text: 'Run', source: 'app', createdAt: '2026-12-21T00:00:00.000Z' }
+
+  function respond(status: number, body?: unknown) {
+    mockFetch.mockResolvedValue({ ok: status < 400, status, json: async () => body })
+  }
+
+  function lastCall(): [string, RequestInit] {
+    return mockFetch.mock.calls[0] as [string, RequestInit]
+  }
+
+  it("getGoals reads the year's goals", async () => {
+    respond(200, { year: 2027, goals: [goal] })
+    expect(await api.getGoals(2027)).toEqual({ year: 2027, goals: [goal] })
+    expect(lastCall()[0]).toBe('http://api.test/api/years/2027/goals')
+    expect(lastCall()[1].headers).toEqual(
+      expect.objectContaining({ Authorization: 'Bearer fake-token' })
+    )
+  })
+
+  it('addGoal posts the text', async () => {
+    respond(201, goal)
+    expect(await api.addGoal(2027, 'Run')).toEqual(goal)
+    expect(lastCall()[0]).toBe('http://api.test/api/years/2027/goals')
+    expect(lastCall()[1]).toMatchObject({ method: 'POST', body: JSON.stringify({ text: 'Run' }) })
+  })
+
+  it('updateGoal patches the text with the id encoded', async () => {
+    respond(200, goal)
+    expect(await api.updateGoal(2027, 'g/1', 'Run more')).toEqual(goal)
+    expect(lastCall()[0]).toBe('http://api.test/api/years/2027/goals/g%2F1')
+    expect(lastCall()[1]).toMatchObject({
+      method: 'PATCH',
+      body: JSON.stringify({ text: 'Run more' }),
+    })
+  })
+
+  it('deleteGoal deletes with the id encoded', async () => {
+    respond(204)
+    await expect(api.deleteGoal(2027, 'g/1')).resolves.toBeUndefined()
+    expect(lastCall()[0]).toBe('http://api.test/api/years/2027/goals/g%2F1')
+    expect(lastCall()[1]).toMatchObject({ method: 'DELETE' })
+  })
+
+  it('addGoal throws the status on a full year', async () => {
+    respond(409)
+    await expect(api.addGoal(2027, 'Run')).rejects.toThrow('API error: 409')
+  })
+})

@@ -1,6 +1,7 @@
 import { auth } from './firebase'
 import type { YearMonth } from './month'
 import type { Note, NoteKind, NoteType } from './notes'
+import type { Goal } from './goals'
 
 export interface Review extends YearMonth {
   notes: Note[]
@@ -34,6 +35,10 @@ export interface NoteUpdate {
 
 const reviewPath = ({ year, month }: YearMonth) => `/api/reviews/${year}/${month}`
 
+const goalsPath = (year: number) => `/api/years/${year}/goals`
+
+const goalPath = (year: number, id: string) => `${goalsPath(year)}/${encodeURIComponent(id)}`
+
 export const api = {
   getReview: (ym: YearMonth) => request<Review>(reviewPath(ym)),
   addNote: (ym: YearMonth, input: { type: NoteType; text: string; kind?: NoteKind }) =>
@@ -45,4 +50,10 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(update),
     }),
+  getGoals: (year: number) => request<{ year: number; goals: Goal[] }>(goalsPath(year)),
+  addGoal: (year: number, text: string) =>
+    request<Goal>(goalsPath(year), { method: 'POST', body: JSON.stringify({ text }) }),
+  updateGoal: (year: number, id: string, text: string) =>
+    request<Goal>(goalPath(year, id), { method: 'PATCH', body: JSON.stringify({ text }) }),
+  deleteGoal: (year: number, id: string) => request<void>(goalPath(year, id), { method: 'DELETE' }),
 }

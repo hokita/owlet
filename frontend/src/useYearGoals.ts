@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api } from './api'
+import { MAX_GOALS_PER_YEAR, mergeGoals, replaceGoal } from './goals'
+import type { Goal } from './goals'
+
+const UNDO_MS = 5000
+
+export interface YearGoals {
+  goals: Goal[]
+  loaded: boolean
+  loadError: boolean
+  error: string | null
+  pendingDelete: Goal | null
+  add: (text: string) => Promise<void>
+  save: (id: string, text: string) => void
+  remove: (goal: Goal) => void
+  undo: () => void
+  refresh: () => Promise<void>
+  retry: () => void
+}
+
+export function useYearGoals(year: number): YearGoals {
+  const [goals, setGoals] = useState<Goal[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [loadError, setLoadError] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Goal | null>(null)
+  const pending = useRef<{ goal: Goal; timer: ReturnType<typeof setTimeout> } | null>(null)
+  const sendingDeletes = useRef(new Set<string>())
+  const savingIds = useRef(new Set<string>())
+  const addedDuringRefresh = useRef<Set<string> | null>(null)
+  const refreshing = useRef(false)
+  const mounted = useRef(true)
+
+  const sendPendingDelete = useCallback((): Promise<void> => {
+    const current = pending.current
+    if (!current) return Promise.resolve()
+    clearTimeout(current.timer)
+    pending.current = null
+    setPendingDelete(null)
+    const { goal } = current
+    sendingDeletes.current.add(goal.id)
+    return api
+      .deleteGoal(year, goal.id)
+      .catch((e: Error) => {
+        if (!mounted.current) return
+        setGoals((prev) => mergeGoals(prev, [goal]))
+        setError(`Could not delete: ${e.message}`)
+      })
+      .finally(() => sendingDeletes.current.delete(goal.id))
+  }, [year])
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .getGoals(year)
+      .then((result) => {
+        if (cancelled) return
+        setGoals((prev) => mergeGoals(prev, result.goals))
+        setLoaded(true)
+        setLoadError(false)
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true)
+      })
+    return () => {
+      cancelled = true
+      sendPendingDelete()
+    }
+  }, [year, loadAttempt, sendPendingDelete])
+
+  async function add(text: string): Promise<void> {
+    try {
+      const goal = await api.addGoal(year, text)
+      addedDuringRefresh.current?.add(goal.id)
+      setGoals((prev) => mergeGoals(prev, [goal]))
+      setError(null)
+    } catch (e) {
+      const message = (e as Error).message
+      setError(
+        message === 'API error: 409'
+          ? `Could not add: ${year} already has ${MAX_GOALS_PER_YEAR} goals`
+          : `Could not add: ${message}`
+      )
+      throw e
+    }
+  }
+
+  function save(id: string, text: string) {
+    const previous = goals.find((g) => g.id === id)
+    if (!previous) return
+    setGoals((prev) => replaceGoal(prev, { ...previous, text }))
+    savingIds.current.add(id)
+    api
+      .updateGoal(year, id, text)
+      .then((saved) => {
+        if (!mounted.current) return
+        setGoals((prev) => replaceGoal(prev, saved))
+        if (pending.current?.goal.id === id) pending.current.goal = saved
+        setError(null)
+      })
+      .catch((e: Error) => {
+        if (!mounted.current) return
+        if (e.message === 'API error: 404') {
+          setGoals((prev) => prev.filter((g) => g.id !== id))
+          setError('Could not save: the goal no longer exists')
+          return
+        }
+        setGoals((prev) => replaceGoal(prev, previous))
+        if (pending.current?.goal.id === id) pending.current.goal = previous
+        setError(`Could not save: ${e.message}`)
+      })
+      .finally(() => savingIds.current.delete(id))
+  }
+
+  function remove(goal: Goal) {
+    sendPendingDelete()
+    setGoals((prev) => prev.filter((g) => g.id !== goal.id))
+    pending.current = { goal, timer: setTimeout(sendPendingDelete, UNDO_MS) }
+    setPendingDelete(goal)
+  }
+
+  function undo() {
+    const current = pending.current
+    if (!current) return
+    clearTimeout(current.timer)
+    pending.current = null
+    setPendingDelete(null)
+    setGoals((prev) => mergeGoals(prev, [current.goal]))
+  }
+
+  async function refresh(): Promise<void> {
+    if (refreshing.current) return
+    refreshing.current = true
+    const added = new Set<string>()
+    addedDuringRefresh.current = added
+    try {
+      const result = await api.getGoals(year)
+      if (!mounted.current) return
+      const hidden = new Set(sendingDeletes.current)
+      if (pending.current) hidden.add(pending.current.goal.id)
+      const keep = new Set([...added, ...savingIds.current])
+      setGoals((prev) =>
+        mergeGoals(
+          result.goals.filter((g) => !hidden.has(g.id)),
+          prev.filter((g) => keep.has(g.id))
+        )
+      )
+      setLoaded(true)
+      setLoadError(false)
+    } catch {
+      if (mounted.current) setError("Couldn't refresh goals.")
+    } finally {
+      refreshing.current = false
+      addedDuringRefresh.current = null
+    }
+  }
+
+  function retry() {
+    setLoadError(false)
+    setLoadAttempt((n) => n + 1)
+  }
+
+  return {
+    goals,
+    loaded,
+    loadError,
+    error,
+    pendingDelete,
+    add,
+    save,
+    remove,
+    undo,
+    refresh,
+    retry,
+  }
+}
