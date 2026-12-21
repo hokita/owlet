@@ -96,6 +96,19 @@ describe('GoalsPanel', () => {
       expect(screen.getByRole('textbox', { name: 'New goal' })).toHaveValue('')
     })
 
+    it('keeps text typed while an add is in flight', async () => {
+      await renderLoaded([run])
+      const box = openAdd()
+      let resolve: (goal: Goal) => void = () => {}
+      mockApi.addGoal.mockReturnValue(new Promise((r) => (resolve = r)))
+      fireEvent.change(box, { target: { value: 'Read 24 books' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+      fireEvent.change(box, { target: { value: 'Learn to swim' } })
+      await act(async () => resolve(read))
+      expect(rows()).toEqual(['Run', 'Read 24 books'])
+      expect(box).toHaveValue('Learn to swim')
+    })
+
     it('adds with Cmd or Ctrl+Return', async () => {
       await renderLoaded([run])
       const box = openAdd()

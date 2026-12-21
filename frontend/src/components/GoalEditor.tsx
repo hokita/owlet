@@ -37,10 +37,11 @@ export default function GoalEditor({
   async function handleSubmit(e?: FormEvent) {
     e?.preventDefault()
     if (!canSubmit) return
+    const draft = text
     setSending(true)
     try {
-      await onSubmit(text.trim())
-      if (clearOnSubmit) setText('')
+      await onSubmit(draft.trim())
+      if (clearOnSubmit) setText((current) => (current === draft ? '' : current))
     } catch {
       inputRef.current?.focus()
     } finally {
