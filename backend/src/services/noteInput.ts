@@ -3,13 +3,19 @@ import type { NoteKind, NoteType } from './reviews'
 
 const MAX_TEXT_LENGTH = 500
 
+export function parseYear(rawYear: unknown): number | null {
+  const year = Number(rawYear)
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) return null
+  return year
+}
+
 export function parseYearMonth(
   rawYear: unknown,
   rawMonth: unknown
 ): { year: number; month: number } | null {
-  const year = Number(rawYear)
+  const year = parseYear(rawYear)
   const month = Number(rawMonth)
-  if (!Number.isInteger(year) || year < 2000 || year > 2100) return null
+  if (year === null) return null
   if (!Number.isInteger(month) || month < 1 || month > 12) return null
   return { year, month }
 }
