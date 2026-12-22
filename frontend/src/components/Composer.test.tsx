@@ -148,7 +148,7 @@ describe('Composer', () => {
 
   it('re-measures the box when switching between adding and editing', () => {
     const sheet = document.createElement('style')
-    sheet.textContent = 'textarea { line-height: 24px; padding: 8px 0; }'
+    sheet.textContent = 'textarea { line-height: 24px; padding: 8px 0; border: 1px solid; }'
     document.head.append(sheet)
     Object.defineProperty(HTMLTextAreaElement.prototype, 'scrollHeight', {
       configurable: true,
