@@ -77,6 +77,52 @@ describe('note stores', () => {
     expect(stores.get(december).getState().notes).toEqual([trip])
   })
 
+  describe("a month's first load", () => {
+    it('drops a note moved in earlier that the server no longer has there', async () => {
+      const stores = createNoteStores()
+      const source = stores.get(november)
+      await source.refresh()
+      mockApi.updateNote.mockResolvedValue(trip)
+      expect(await source.save(trip, { moveTo: december })).toBe('moved')
+      const target = stores.get(december)
+      expect(target.getState().notes).toEqual([trip])
+
+      mockApi.getReview.mockResolvedValue({ ...december, notes: [] })
+      await target.refresh()
+      expect(target.getState().notes).toEqual([])
+    })
+
+    it('keeps a note that moves in while the load is in flight', async () => {
+      const stores = createNoteStores()
+      const source = stores.get(november)
+      await source.refresh()
+      const target = stores.get(december)
+      const review = defer<{ year: number; month: number; notes: Note[] }>()
+      mockApi.getReview.mockReturnValueOnce(review.promise)
+      const loading = target.refresh()
+
+      mockApi.updateNote.mockResolvedValue(trip)
+      expect(await source.save(trip, { moveTo: december })).toBe('moved')
+      review.resolve({ ...december, notes: [] })
+      await loading
+      expect(target.getState().notes).toEqual([trip])
+    })
+
+    it('keeps a note added while the load is in flight', async () => {
+      const stores = createNoteStores()
+      const store = stores.get(november)
+      const review = defer<{ year: number; month: number; notes: Note[] }>()
+      mockApi.getReview.mockReturnValueOnce(review.promise)
+      const loading = store.refresh()
+
+      mockApi.addNote.mockResolvedValue(trip)
+      await store.add({ type: 'event', text: 'Trip' })
+      review.resolve({ ...november, notes: [] })
+      await loading
+      expect(store.getState().notes).toEqual([trip])
+    })
+  })
+
   describe('when a move answers after the note changed in its new month', () => {
     async function moveAnsweringLate() {
       const stores = createNoteStores()

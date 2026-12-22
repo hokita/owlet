@@ -168,7 +168,7 @@ describe('MonthPage', () => {
       addNote('Read')
       await waitFor(() => expect(mockApi.addNote).toHaveBeenCalled())
 
-      mockApi.getReview.mockResolvedValueOnce({ ...november, notes: [trip, firestore] })
+      mockApi.getReview.mockResolvedValueOnce({ ...november, notes: [trip, firestore, added] })
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
       await screen.findByRole('region', { name: 'Events' })

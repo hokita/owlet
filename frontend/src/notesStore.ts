@@ -141,7 +141,7 @@ function createMonthNotesStore(
     try {
       const review = await api.getReview(month)
       const incoming = review.notes.filter((n) => writable(n.id, since))
-      const kept = state.loaded ? state.notes.filter((n) => !writable(n.id, since)) : state.notes
+      const kept = state.notes.filter((n) => !writable(n.id, since))
       set({ notes: mergeNotes(kept, incoming), loaded: true, loadError: null, refreshError: null })
     } catch (e) {
       if (state.loaded) set({ refreshError: REFRESH_FAILED })
