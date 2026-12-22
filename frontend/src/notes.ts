@@ -30,23 +30,6 @@ export function mergeNotes(current: Note[], incoming: Note[]): Note[] {
   return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 
-export function applyRefresh(
-  current: Note[],
-  server: Note[],
-  local: {
-    added: ReadonlySet<string>
-    deleted: ReadonlySet<string>
-    edited: ReadonlySet<string>
-  }
-): Note[] {
-  return mergeNotes(
-    server.filter((n) => !local.deleted.has(n.id)),
-    current.filter(
-      (n) => !local.deleted.has(n.id) && (local.added.has(n.id) || local.edited.has(n.id))
-    )
-  )
-}
-
 export function replaceNote(notes: Note[], note: Note): Note[] {
   return notes.map((n) => (n.id === note.id ? note : n))
 }
