@@ -185,7 +185,9 @@ export function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): Mcp
       if (!ym) return toolError(MONTH_ERROR)
       const id = parseNoteId(args.id)
       if (!id) return toolError('Invalid id')
-      await deleteNote(ym.year, ym.month, id)
+      if ((await deleteNote(ym.year, ym.month, id)) === 'not-found') {
+        return toolError('Note not found')
+      }
       return text(`Deleted note ${id}`)
     })
   )

@@ -74,8 +74,22 @@ export async function addNote(
   return { id: noteRef.id, ...input, createdAt: createdAt.toDate().toISOString() }
 }
 
-export async function deleteNote(year: number, month: number, id: string): Promise<void> {
-  await reviewRef(year, month).collection('notes').doc(id).delete()
+const FIRESTORE_NOT_FOUND = 5
+
+export type DeleteNoteResult = 'deleted' | 'not-found'
+
+export async function deleteNote(
+  year: number,
+  month: number,
+  id: string
+): Promise<DeleteNoteResult> {
+  try {
+    await reviewRef(year, month).collection('notes').doc(id).delete({ exists: true })
+    return 'deleted'
+  } catch (err) {
+    if ((err as { code?: unknown }).code === FIRESTORE_NOT_FOUND) return 'not-found'
+    throw err
+  }
 }
 
 export async function updateNote(

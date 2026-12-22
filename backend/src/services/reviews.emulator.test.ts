@@ -88,6 +88,44 @@ describe('deleteNote', () => {
     expect((await stored(`reviews/2026-11/notes/${drop.id}`)).exists).toBe(false)
     expect((await stored(`reviews/2026-11/notes/${keep.id}`)).exists).toBe(true)
   })
+
+  it('reports a note that is not in that month', async () => {
+    expect(await deleteNote(2026, 11, 'missing')).toBe('not-found')
+  })
+
+  it('reports a note moved to another month and leaves it there', async () => {
+    const note = await addNote(2026, 11, { type: 'event', text: 'Trip', source: 'app' })
+    await updateNote(2026, 11, note.id, { moveTo: { year: 2026, month: 12 } })
+
+    expect(await deleteNote(2026, 11, note.id)).toBe('not-found')
+
+    expect((await stored(`reviews/2026-12/notes/${note.id}`)).get('text')).toBe('Trip')
+  })
+
+  it('reports a deleted note', async () => {
+    const note = await addNote(2026, 11, { type: 'event', text: 'Trip', source: 'app' })
+
+    expect(await deleteNote(2026, 11, note.id)).toBe('deleted')
+  })
+
+  it('never reports a delete that raced a move as done while the note lives on', async () => {
+    const note = await addNote(2026, 11, { type: 'event', text: 'Trip', source: 'app' })
+
+    const [moved, deleted] = await Promise.all([
+      updateNote(2026, 11, note.id, { moveTo: { year: 2026, month: 12 } }),
+      deleteNote(2026, 11, note.id),
+    ])
+
+    const inDecember = (await stored(`reviews/2026-12/notes/${note.id}`)).exists
+    expect((await stored(`reviews/2026-11/notes/${note.id}`)).exists).toBe(false)
+    if (deleted === 'deleted') {
+      expect(moved).toEqual({ status: 'not-found' })
+      expect(inDecember).toBe(false)
+    } else {
+      expect(moved).toMatchObject({ status: 'updated', month: 12 })
+      expect(inDecember).toBe(true)
+    }
+  })
 })
 
 describe('updateNote', () => {
@@ -112,6 +150,32 @@ describe('updateNote', () => {
 
     expect(result).toEqual({ status: 'not-found' })
     expect((await stored('reviews/2026-11/notes/missing')).exists).toBe(false)
+  })
+
+  it('does not bring back a note deleted before the save', async () => {
+    const note = await addNote(2026, 11, { type: 'event', text: 'Trip', source: 'app' })
+    await deleteNote(2026, 11, note.id)
+
+    expect(await updateNote(2026, 11, note.id, { text: 'Trip!' })).toEqual({
+      status: 'not-found',
+    })
+    expect(await updateNote(2026, 11, note.id, { moveTo: { year: 2026, month: 12 } })).toEqual({
+      status: 'not-found',
+    })
+
+    expect((await stored(`reviews/2026-11/notes/${note.id}`)).exists).toBe(false)
+    expect((await stored(`reviews/2026-12/notes/${note.id}`)).exists).toBe(false)
+  })
+
+  it('leaves no note behind when a save races a delete', async () => {
+    const note = await addNote(2026, 11, { type: 'event', text: 'Trip', source: 'app' })
+
+    await Promise.all([
+      updateNote(2026, 11, note.id, { text: 'Trip!' }),
+      deleteNote(2026, 11, note.id),
+    ])
+
+    expect((await stored(`reviews/2026-11/notes/${note.id}`)).exists).toBe(false)
   })
 
   it('moves a note to another month keeping id, source and createdAt', async () => {

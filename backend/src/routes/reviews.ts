@@ -92,7 +92,10 @@ export function createReviewsRouter({ userAuth }: { userAuth: RequestHandler }):
       return
     }
     try {
-      await deleteNote(ym.year, ym.month, req.params.id)
+      if ((await deleteNote(ym.year, ym.month, req.params.id)) === 'not-found') {
+        res.status(404).json({ error: 'Note not found' })
+        return
+      }
       res.status(204).end()
     } catch (err) {
       internalError(res, 'Failed to delete note', err)
