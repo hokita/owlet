@@ -184,6 +184,134 @@ describe('note stores', () => {
     })
   })
 
+  describe('when a load saw a moved note and a later load sees it gone', () => {
+    it('keeps it gone when the move answers late', async () => {
+      const stores = createNoteStores()
+      const source = stores.get(november)
+      const target = stores.get(december)
+      mockApi.getReview.mockImplementation(async (ym) => ({
+        ...ym,
+        notes: ym.month === 11 ? [trip] : [],
+      }))
+      await Promise.all([source.refresh(), target.refresh()])
+      const move = defer<Note>()
+      mockApi.updateNote.mockReturnValueOnce(move.promise)
+      const moved = source.save(trip, { moveTo: december })
+
+      mockApi.getReview.mockResolvedValue({ ...december, notes: [trip] })
+      await target.refresh()
+      expect(target.getState().notes).toEqual([trip])
+      mockApi.getReview.mockResolvedValue({ ...december, notes: [] })
+      await target.refresh()
+      expect(target.getState().notes).toEqual([])
+
+      move.resolve(trip)
+      await moved
+      expect(target.getState().notes).toEqual([])
+    })
+  })
+
+  it('refuses to move a note into a month where that note is still changing', async () => {
+    const stores = createNoteStores()
+    const source = stores.get(november)
+    const target = stores.get(december)
+    mockApi.getReview.mockImplementation(async (ym) => ({ ...ym, notes: [trip] }))
+    await Promise.all([source.refresh(), target.refresh()])
+    const deletion = defer<void>()
+    mockApi.deleteNote.mockReturnValueOnce(deletion.promise)
+    target.remove(trip)
+    const sent = target.flush()
+
+    expect(await source.save(trip, { moveTo: december })).toBe('failed')
+    expect(mockApi.updateNote).not.toHaveBeenCalled()
+    expect(source.getState().notes).toEqual([trip])
+    expect(source.getState().error).toBe(
+      'Could not move: the note is still changing in December 2026'
+    )
+    deletion.resolve()
+    await sent
+  })
+
+  describe('a load during the undo window', () => {
+    it('drops the pending delete of a note deleted elsewhere so Undo has nothing to bring back', async () => {
+      const stores = createNoteStores()
+      const store = stores.get(november)
+      await store.refresh()
+      store.remove(trip)
+
+      mockApi.getReview.mockResolvedValue({ ...november, notes: [] })
+      await store.refresh()
+      expect(store.getState().pendingDelete).toBeNull()
+      store.undo()
+      expect(store.getState().notes).toEqual([])
+      await store.flush()
+      expect(mockApi.deleteNote).not.toHaveBeenCalled()
+    })
+
+    it('brings back the copy it saw when Undo is pressed', async () => {
+      const stores = createNoteStores()
+      const store = stores.get(november)
+      await store.refresh()
+      store.remove(trip)
+
+      const renamed = { ...trip, text: 'Trip (Muse)' }
+      mockApi.getReview.mockResolvedValue({ ...november, notes: [renamed] })
+      await store.refresh()
+      store.undo()
+      expect(store.getState().notes).toEqual([renamed])
+    })
+  })
+
+  describe('a load during a write that then fails', () => {
+    const renamed = { ...trip, text: 'Trip (Muse)' }
+
+    it('restores the copy the load saw after a failed save', async () => {
+      const stores = createNoteStores()
+      const store = stores.get(november)
+      await store.refresh()
+      const save = defer<Note>()
+      mockApi.updateNote.mockReturnValueOnce(save.promise)
+      const saved = store.save(trip, { text: 'Trip!' })
+
+      mockApi.getReview.mockResolvedValue({ ...november, notes: [renamed] })
+      await store.refresh()
+      save.reject(new Error('API error: 500'))
+      expect(await saved).toBe('failed')
+      expect(store.getState().notes).toEqual([renamed])
+    })
+
+    it('restores the copy the load saw after a failed delete', async () => {
+      const stores = createNoteStores()
+      const store = stores.get(november)
+      await store.refresh()
+      const deletion = defer<void>()
+      mockApi.deleteNote.mockReturnValueOnce(deletion.promise)
+      store.remove(trip)
+      const sent = store.flush()
+
+      mockApi.getReview.mockResolvedValue({ ...november, notes: [renamed] })
+      await store.refresh()
+      deletion.reject(new Error('API error: 500'))
+      await sent
+      expect(store.getState().notes).toEqual([renamed])
+    })
+
+    it('restores nothing after a failed save of a note the load saw deleted', async () => {
+      const stores = createNoteStores()
+      const store = stores.get(november)
+      await store.refresh()
+      const save = defer<Note>()
+      mockApi.updateNote.mockReturnValueOnce(save.promise)
+      const saved = store.save(trip, { text: 'Trip!' })
+
+      mockApi.getReview.mockResolvedValue({ ...november, notes: [] })
+      await store.refresh()
+      save.reject(new Error('API error: 500'))
+      await saved
+      expect(store.getState().notes).toEqual([])
+    })
+  })
+
   describe('when an add answers after a refresh showed the note and it changed', () => {
     const swim: Note = { ...trip, id: 'n3', text: 'Swim', createdAt: '2026-11-03T00:00:00.000Z' }
 
