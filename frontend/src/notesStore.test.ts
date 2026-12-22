@@ -138,6 +138,55 @@ describe('note stores', () => {
     })
   })
 
+  describe('when an add answers after a refresh showed the note and it changed', () => {
+    const swim: Note = { ...trip, id: 'n3', text: 'Swim', createdAt: '2026-11-03T00:00:00.000Z' }
+
+    async function addAnsweringLate() {
+      const stores = createNoteStores()
+      const store = stores.get(november)
+      mockApi.getReview.mockResolvedValue({ ...november, notes: [] })
+      await store.refresh()
+      const post = defer<Note>()
+      mockApi.addNote.mockReturnValueOnce(post.promise)
+      const added = store.add({ type: 'event', text: 'Swim' })
+      mockApi.getReview.mockResolvedValue({ ...november, notes: [swim] })
+      await store.refresh()
+      expect(store.getState().notes).toEqual([swim])
+      return { store, added, answer: () => post.resolve(swim) }
+    }
+
+    it('keeps the newer edit', async () => {
+      const { store, added, answer } = await addAnsweringLate()
+      const edited = { ...swim, text: 'Swim!' }
+      mockApi.updateNote.mockResolvedValueOnce(edited)
+      expect(await store.save(swim, { text: 'Swim!' })).toBe('saved')
+
+      answer()
+      await added
+      expect(store.getState().notes).toEqual([edited])
+    })
+
+    it('keeps a delete', async () => {
+      const { store, added, answer } = await addAnsweringLate()
+      store.remove(swim)
+
+      answer()
+      await added
+      expect(store.getState().notes).toEqual([])
+      expect(store.getState().pendingDelete).toEqual(swim)
+    })
+
+    it('keeps a note moved away out', async () => {
+      const { store, added, answer } = await addAnsweringLate()
+      mockApi.updateNote.mockResolvedValueOnce(swim)
+      expect(await store.save(swim, { moveTo: december })).toBe('moved')
+
+      answer()
+      await added
+      expect(store.getState().notes).toEqual([])
+    })
+  })
+
   it('keeps a note hidden from a refresh while its delete is in flight', async () => {
     const stores = createNoteStores()
     const store = stores.get(november)

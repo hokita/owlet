@@ -30,8 +30,8 @@ export interface MonthNotesStore {
   remove: (note: Note) => void
   undo: () => void
   flush: () => Promise<void>
-  version: () => number
-  receive: (note: Note, since: number) => void
+  reserve: (id: string) => number
+  receive: (note: Note, version: number) => void
 }
 
 export interface NoteStores {
@@ -53,7 +53,7 @@ function createMonthNotesStore(
     savingIds: new Set(),
   }
   const listeners = new Set<() => void>()
-  let pending: { note: Note; timer: ReturnType<typeof setTimeout> } | null = null
+  let pending: { note: Note; version: number; timer: ReturnType<typeof setTimeout> } | null = null
   const sendingDeletes = new Set<string>()
   const changedAt = new Map<string, number>()
   let clock = 0
@@ -79,9 +79,14 @@ function createMonthNotesStore(
     set({ savingIds: next })
   }
 
-  function touch(id: string) {
+  function touch(id: string): number {
     clock += 1
     changedAt.set(id, clock)
+    return clock
+  }
+
+  function newest(id: string, version: number): boolean {
+    return (changedAt.get(id) ?? 0) <= version
   }
 
   function settled(id: string): boolean {
@@ -89,7 +94,7 @@ function createMonthNotesStore(
   }
 
   function writable(id: string, since: number): boolean {
-    return settled(id) && (changedAt.get(id) ?? 0) <= since
+    return settled(id) && newest(id, since)
   }
 
   function cancelPending() {
@@ -104,12 +109,16 @@ function createMonthNotesStore(
     if (!current) return Promise.resolve()
     cancelPending()
     const id = current.note.id
+    const version = current.version
     sendingDeletes.add(id)
     return api
       .deleteNote(month, id)
       .then(
-        () => touch(id),
+        () => {
+          if (newest(id, version)) touch(id)
+        },
         (e: Error) => {
+          if (!newest(id, version)) return
           touch(id)
           if (e.message === 'API error: 404') {
             set({ error: `Could not delete: the note is no longer in ${formatMonth(month)}` })
@@ -142,10 +151,13 @@ function createMonthNotesStore(
   }
 
   async function add(input: { type: NoteType; text: string; kind?: NoteKind }): Promise<void> {
+    const startedAt = clock
     try {
       const note = await api.addNote(month, input)
-      touch(note.id)
-      setNotes((notes) => mergeNotes(notes, [note]))
+      if (newest(note.id, startedAt)) {
+        touch(note.id)
+        setNotes((notes) => mergeNotes(notes, [note]))
+      }
       set({ error: null })
     } catch (e) {
       set({ error: `Could not add: ${(e as Error).message}` })
@@ -159,8 +171,8 @@ function createMonthNotesStore(
     const previous = state.notes.find((n) => n.id === id) ?? note
     const moveTo = update.moveTo
     const target = moveTo && storeFor(moveTo)
-    const targetSince = target ? target.version() : 0
-    touch(id)
+    const reservation = target ? target.reserve(id) : 0
+    const version = touch(id)
     if (moveTo) without(id)
     else setNotes((notes) => replaceNote(notes, applyUpdate(previous, update)))
     setSaving(id, true)
@@ -168,16 +180,16 @@ function createMonthNotesStore(
       .updateNote(month, id, update)
       .then(
         (saved): SaveResult => {
-          touch(id)
-          set({ error: null })
-          if (target) {
-            target.receive(saved, targetSince)
-            return 'moved'
+          target?.receive(saved, reservation)
+          if (newest(id, version)) {
+            touch(id)
+            set({ error: null })
+            if (!target) setNotes((notes) => replaceNote(notes, saved))
           }
-          setNotes((notes) => replaceNote(notes, saved))
-          return 'saved'
+          return target ? 'moved' : 'saved'
         },
         (e: Error): SaveResult => {
+          if (!newest(id, version)) return 'failed'
           touch(id)
           if (e.message === 'API error: 404') {
             without(id)
@@ -197,9 +209,9 @@ function createMonthNotesStore(
   function remove(note: Note) {
     if (!settled(note.id)) return
     void flush()
-    touch(note.id)
+    const version = touch(note.id)
     without(note.id)
-    pending = { note, timer: setTimeout(flush, UNDO_MS) }
+    pending = { note, version, timer: setTimeout(flush, UNDO_MS) }
     set({ pendingDelete: note })
   }
 
@@ -211,8 +223,8 @@ function createMonthNotesStore(
     setNotes((notes) => mergeNotes(notes, [current.note]))
   }
 
-  function receive(note: Note, since: number) {
-    if (!writable(note.id, since)) return
+  function receive(note: Note, version: number) {
+    if (!newest(note.id, version)) return
     touch(note.id)
     setNotes((notes) => mergeNotes(notes, [note]))
   }
@@ -229,7 +241,7 @@ function createMonthNotesStore(
     remove,
     undo,
     flush,
-    version: () => clock,
+    reserve: touch,
     receive,
   }
 }
