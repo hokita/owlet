@@ -9,7 +9,7 @@ import {
 } from './testing/fakeResizeObserver'
 
 function setup(value: string, scrollHeight: number) {
-  const el = document.createElement('textarea')
+  const el = document.body.appendChild(document.createElement('textarea'))
   Object.assign(el.style, {
     lineHeight: '24px',
     paddingTop: '8px',
@@ -32,7 +32,10 @@ function setWidth(el: HTMLElement, width: number) {
 }
 
 describe('useAutoGrow', () => {
-  afterEach(() => uninstallFakeResizeObserver())
+  afterEach(() => {
+    uninstallFakeResizeObserver()
+    document.body.replaceChildren()
+  })
 
   it('grows to fit the text', () => {
     const { el } = setup('a\nb\nc', 88)
