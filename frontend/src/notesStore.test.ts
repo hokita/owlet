@@ -187,6 +187,69 @@ describe('note stores', () => {
     })
   })
 
+  describe('when a note moves back before its first move answers', () => {
+    async function moveBackBeforeFirstAnswer() {
+      const stores = createNoteStores()
+      const source = stores.get(november)
+      const target = stores.get(december)
+      mockApi.getReview.mockImplementation(async (ym) => ({
+        ...ym,
+        notes: ym.month === 11 ? [trip] : [],
+      }))
+      await Promise.all([source.refresh(), target.refresh()])
+      const first = defer<Note>()
+      mockApi.updateNote.mockReturnValueOnce(first.promise)
+      const movedAway = source.save(trip, { moveTo: december })
+      mockApi.getReview.mockResolvedValue({ ...december, notes: [trip] })
+      await target.refresh()
+      mockApi.updateNote.mockResolvedValueOnce(trip)
+      expect(await target.save(trip, { moveTo: november })).toBe('moved')
+      return { source, target, movedAway, first }
+    }
+
+    it('shows the note back in its first month', async () => {
+      const { source, target } = await moveBackBeforeFirstAnswer()
+      expect(source.getState().notes).toEqual([trip])
+      expect(target.getState().notes).toEqual([])
+    })
+
+    it('keeps it there when the first move answers', async () => {
+      const { source, target, movedAway, first } = await moveBackBeforeFirstAnswer()
+      first.resolve(trip)
+      await movedAway
+
+      expect(source.getState().notes).toEqual([trip])
+      expect(source.getState().savingIds.has('n1')).toBe(false)
+      expect(target.getState().notes).toEqual([])
+    })
+
+    it('keeps it there when the first move fails late', async () => {
+      const { source, movedAway, first } = await moveBackBeforeFirstAnswer()
+      first.reject(new Error('API error: 500'))
+      await movedAway
+
+      expect(source.getState().notes).toEqual([trip])
+      expect(source.getState().error).toBeNull()
+    })
+
+    it('lets a refresh of the first month keep showing it', async () => {
+      const { source, movedAway, first } = await moveBackBeforeFirstAnswer()
+      mockApi.getReview.mockResolvedValue({ ...november, notes: [trip] })
+      await source.refresh()
+      expect(source.getState().notes).toEqual([trip])
+
+      first.resolve(trip)
+      await movedAway
+      await source.refresh()
+      expect(source.getState().notes).toEqual([trip])
+    })
+
+    it('lets the note be edited there before the first move answers', async () => {
+      const { source } = await moveBackBeforeFirstAnswer()
+      expect(source.getState().savingIds.has('n1')).toBe(false)
+    })
+  })
+
   it('keeps a note hidden from a refresh while its delete is in flight', async () => {
     const stores = createNoteStores()
     const store = stores.get(november)

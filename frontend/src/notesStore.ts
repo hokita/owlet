@@ -55,6 +55,7 @@ function createMonthNotesStore(
   const listeners = new Set<() => void>()
   let pending: { note: Note; version: number; timer: ReturnType<typeof setTimeout> } | null = null
   const sendingDeletes = new Set<string>()
+  const saving = new Map<string, number>()
   const changedAt = new Map<string, number>()
   let clock = 0
   let refreshing: Promise<void> | null = null
@@ -72,11 +73,14 @@ function createMonthNotesStore(
     setNotes((notes) => notes.filter((n) => n.id !== id))
   }
 
-  function setSaving(id: string, saving: boolean) {
-    const next = new Set(state.savingIds)
-    if (saving) next.add(id)
-    else next.delete(id)
-    set({ savingIds: next })
+  function startSaving(id: string, version: number) {
+    saving.set(id, version)
+    set({ savingIds: new Set(saving.keys()) })
+  }
+
+  function stopSaving(id: string) {
+    saving.delete(id)
+    set({ savingIds: new Set(saving.keys()) })
   }
 
   function touch(id: string): number {
@@ -175,7 +179,7 @@ function createMonthNotesStore(
     const version = touch(id)
     if (moveTo) without(id)
     else setNotes((notes) => replaceNote(notes, applyUpdate(previous, update)))
-    setSaving(id, true)
+    startSaving(id, version)
     return api
       .updateNote(month, id, update)
       .then(
@@ -203,7 +207,9 @@ function createMonthNotesStore(
           return 'failed'
         }
       )
-      .finally(() => setSaving(id, false))
+      .finally(() => {
+        if (saving.get(id) === version) stopSaving(id)
+      })
   }
 
   function remove(note: Note) {
@@ -226,6 +232,7 @@ function createMonthNotesStore(
   function receive(note: Note, version: number) {
     if (!newest(note.id, version)) return
     touch(note.id)
+    if (saving.has(note.id)) stopSaving(note.id)
     setNotes((notes) => mergeNotes(notes, [note]))
   }
 
