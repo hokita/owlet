@@ -336,8 +336,17 @@ describe('owlet MCP server', () => {
     expect(addNote).toHaveBeenCalledTimes(1)
   })
 
+  it('delete_note says when the note is not in that month', async () => {
+    vi.mocked(deleteNote).mockResolvedValue('not-found')
+    const result = await (
+      await connect()
+    ).callTool({ name: 'delete_note', arguments: { year: 2026, month: 11, id: 'n1' } })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toBe('Note not found')
+  })
+
   it('delete_note deletes by id', async () => {
-    vi.mocked(deleteNote).mockResolvedValue()
+    vi.mocked(deleteNote).mockResolvedValue('deleted')
     const result = await (
       await connect()
     ).callTool({ name: 'delete_note', arguments: { year: 2026, month: 11, id: 'n1' } })

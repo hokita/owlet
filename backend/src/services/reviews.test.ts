@@ -14,7 +14,7 @@ function docRef(path: string) {
   return {
     path,
     id: path.split('/').pop(),
-    delete: () => deleteDoc(path),
+    delete: (precondition?: object) => deleteDoc(path, precondition),
     collection: (name: string) => collectionRef(`${path}/${name}`),
   }
 }
@@ -110,9 +110,20 @@ describe('addNote', () => {
 describe('deleteNote', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('deletes the note doc', async () => {
-    await deleteNote(2026, 1, 'n9')
-    expect(deleteDoc).toHaveBeenCalledWith('reviews/2026-01/notes/n9')
+  it('deletes the note doc only if it exists', async () => {
+    deleteDoc.mockResolvedValue(undefined)
+    expect(await deleteNote(2026, 1, 'n9')).toBe('deleted')
+    expect(deleteDoc).toHaveBeenCalledWith('reviews/2026-01/notes/n9', { exists: true })
+  })
+
+  it('reports a note that is not there', async () => {
+    deleteDoc.mockRejectedValue(Object.assign(new Error('no entity'), { code: 5 }))
+    expect(await deleteNote(2026, 1, 'n9')).toBe('not-found')
+  })
+
+  it('passes on other Firestore errors', async () => {
+    deleteDoc.mockRejectedValue(Object.assign(new Error('unavailable'), { code: 14 }))
+    await expect(deleteNote(2026, 1, 'n9')).rejects.toThrow('unavailable')
   })
 })
 

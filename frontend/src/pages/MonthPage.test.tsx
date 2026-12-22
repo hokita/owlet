@@ -6,7 +6,7 @@ import {
   within,
   waitFor,
 } from '@testing-library/react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 
 const { mockSignOut, mockApi } = vi.hoisted(() => ({
@@ -32,9 +32,18 @@ vi.mock('../useKeyboardInset', () => ({ useKeyboardInset: mockKeyboardInset }))
 
 import MonthPage from './MonthPage'
 import GoalsProvider from '../GoalsProvider'
+import NotesProvider from '../NotesProvider'
+
+function Providers({ children }: { children: ReactNode }) {
+  return (
+    <GoalsProvider>
+      <NotesProvider>{children}</NotesProvider>
+    </GoalsProvider>
+  )
+}
 
 function render(ui: ReactElement) {
-  return rtlRender(ui, { wrapper: GoalsProvider })
+  return rtlRender(ui, { wrapper: Providers })
 }
 import {
   installFakeResizeObserver,
@@ -159,7 +168,7 @@ describe('MonthPage', () => {
       addNote('Read')
       await waitFor(() => expect(mockApi.addNote).toHaveBeenCalled())
 
-      mockApi.getReview.mockResolvedValueOnce({ ...november, notes: [trip, firestore] })
+      mockApi.getReview.mockResolvedValueOnce({ ...november, notes: [trip, firestore, added] })
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
       await screen.findByRole('region', { name: 'Events' })
@@ -303,6 +312,19 @@ describe('MonthPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip"' }))
       unmount()
       expect(mockApi.deleteNote).toHaveBeenCalledWith(november, 'n1')
+    })
+
+    it('keeps the row gone and says so when the note is no longer in the month', async () => {
+      await renderLoaded()
+      mockApi.deleteNote.mockRejectedValue(new Error('API error: 404'))
+      vi.useFakeTimers()
+      fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip"' }))
+      await act(async () => vi.advanceTimersByTime(5000))
+
+      expect(screen.queryByText('Trip')).not.toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not delete: the note is no longer in November 2026'
+      )
     })
 
     it('restores the row and shows an error when the delete fails', async () => {
@@ -782,27 +804,6 @@ describe('MonthPage', () => {
       expect(screen.queryByText('Trip!')).not.toBeInTheDocument()
     })
 
-    it('a save of a deleted note clears its Undo so it cannot come back', async () => {
-      await renderLoaded()
-      const update = deferUpdate()
-      openEdit('Trip')
-      setText('Trip!')
-      save()
-      vi.useFakeTimers()
-      fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip!"' }))
-      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
-
-      await update.reject('API error: 404')
-      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('status')).not.toBeInTheDocument()
-      expect(screen.queryByText('Trip!')).not.toBeInTheDocument()
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        'Could not save: the note no longer exists'
-      )
-      await act(async () => vi.advanceTimersByTime(6000))
-      expect(mockApi.deleteNote).not.toHaveBeenCalled()
-    })
-
     it('saving after a refresh sends only the fields the user changed', async () => {
       await renderLoaded()
       openEdit('Trip')
@@ -985,60 +986,24 @@ describe('MonthPage', () => {
       await waitFor(() => expect(screen.queryByText('Editing')).not.toBeInTheDocument())
     })
 
-    it('Undo after a save restores the saved copy', async () => {
+    it("a note can't be deleted while its save is in flight", async () => {
       await renderLoaded()
       const update = deferUpdate()
       openEdit('Trip')
       setText('Trip!')
       save()
-      fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip!"' }))
+
+      expect(screen.getByRole('button', { name: 'Delete "Trip!"' })).toBeDisabled()
+      const row = screen.getAllByTestId('note-row-content')[0]
+      fireEvent.touchStart(row, at(100, 300))
+      fireEvent.touchMove(row, at(100, 150))
+      fireEvent.touchEnd(row)
+      expect(within(section('Events')).getByText('Trip!')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
 
       await update.resolve(tripEdited)
-      expect(screen.queryByText('Trip!')).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-      expect(within(section('Events')).getByText('Trip!')).toBeInTheDocument()
-    })
-
-    it('Undo after a failed save restores the previous copy', async () => {
-      await renderLoaded()
-      const update = deferUpdate()
-      openEdit('Trip')
-      setText('Trip!')
-      save()
-      fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip!"' }))
-
-      await update.reject('API error: 500')
-      expect(screen.queryByText('Trip')).not.toBeInTheDocument()
-      expect(screen.queryByText('Trip!')).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-      expect(within(section('Events')).getByText('Trip')).toBeInTheDocument()
-    })
-
-    it('a failed delete sent during a failed save restores the last saved copy', async () => {
-      await renderLoaded()
-      const update = deferUpdate()
-      let failDelete: () => Promise<void> = async () => {}
-      mockApi.deleteNote.mockReturnValue(
-        new Promise<void>((_, reject) => {
-          failDelete = () => act(async () => reject(new Error('API error: 500')))
-        })
-      )
-      openEdit('Trip')
-      setText('Trip!')
-      fireEvent.click(screen.getByRole('button', { name: 'learn' }))
-      save()
-      vi.useFakeTimers()
-      fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip!"' }))
-      await act(async () => vi.advanceTimersByTime(5000))
-      expect(mockApi.deleteNote).toHaveBeenCalledWith(november, 'n1')
-
-      await update.reject('API error: 500')
-      expect(screen.queryByText('Trip')).not.toBeInTheDocument()
-      await failDelete()
-
-      expect(within(section('Events')).getByText('Trip')).toBeInTheDocument()
-      expect(screen.queryByText('Trip!')).not.toBeInTheDocument()
-      expect(screen.getByRole('alert')).toHaveTextContent('Could not delete: API error: 500')
+      expect(screen.getByRole('button', { name: 'Delete "Trip!"' })).toBeEnabled()
+      expect(mockApi.deleteNote).not.toHaveBeenCalled()
     })
 
     it("a note can't be edited again while its save is in flight", async () => {

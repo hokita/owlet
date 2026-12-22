@@ -300,10 +300,17 @@ describe('reviews routes', () => {
 
   describe('DELETE /api/reviews/:year/:month/notes/:id', () => {
     it('deletes the note and returns 204', async () => {
-      vi.mocked(deleteNote).mockResolvedValue()
+      vi.mocked(deleteNote).mockResolvedValue('deleted')
       const res = await request(app).delete('/api/reviews/2026/11/notes/n1')
       expect(res.status).toBe(204)
       expect(deleteNote).toHaveBeenCalledWith(2026, 11, 'n1')
+    })
+
+    it('returns 404 when the note is not in that month', async () => {
+      vi.mocked(deleteNote).mockResolvedValue('not-found')
+      const res = await request(app).delete('/api/reviews/2026/11/notes/n1')
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual({ error: 'Note not found' })
     })
 
     it('rejects an invalid month with 400', async () => {

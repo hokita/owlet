@@ -8,7 +8,7 @@ vi.mock('./services/reviews', () => ({
   NOTE_KINDS: ['party', 'work', 'family', 'outing', 'personal', 'dev'],
   listNotes: vi.fn().mockResolvedValue([]),
   addNote: vi.fn(async (_y: number, _m: number, input: object) => ({ id: 'n1', ...input })),
-  deleteNote: vi.fn().mockResolvedValue(undefined),
+  deleteNote: vi.fn().mockResolvedValue('deleted'),
 }))
 
 vi.mock('./services/goals', () => ({

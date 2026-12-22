@@ -7,6 +7,7 @@ import type { YearMonth } from './month'
 import LoginPage from './pages/LoginPage'
 import MonthPage from './pages/MonthPage'
 import GoalsProvider from './GoalsProvider'
+import NotesProvider from './NotesProvider'
 import { useRefreshOnReturn } from './useRefreshOnReturn'
 
 function pinnedFromLocation(): YearMonth | null {
@@ -55,7 +56,9 @@ export default function App() {
   if (!user) return <LoginPage />
   return (
     <GoalsProvider>
-      <MonthPage key={monthPath(month)} month={month} onNavigate={navigate} />
+      <NotesProvider>
+        <MonthPage key={monthPath(month)} month={month} onNavigate={navigate} />
+      </NotesProvider>
     </GoalsProvider>
   )
 }

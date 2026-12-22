@@ -27,7 +27,7 @@ function renderRow(props: Partial<ComponentProps<typeof NoteRow>> = {}) {
       onDelete={onDelete}
       onEdit={onEdit}
       editing={false}
-      editDisabled={false}
+      saving={false}
       {...props}
     />
   )
@@ -163,8 +163,15 @@ describe('NoteRow', () => {
   })
 
   it("can't be edited while its save is in flight", () => {
-    renderRow({ editDisabled: true })
+    renderRow({ saving: true })
     expect(screen.getByRole('button', { name: 'Edit "Trip"' })).toBeDisabled()
+  })
+
+  it("can't be deleted while its save is in flight", () => {
+    const { onDelete } = renderRow({ saving: true })
+    expect(screen.getByRole('button', { name: 'Delete "Trip"' })).toBeDisabled()
+    swipe(screen.getByTestId('note-row-content'), 300, 100)
+    expect(onDelete).not.toHaveBeenCalled()
   })
 
   describe('kinds', () => {

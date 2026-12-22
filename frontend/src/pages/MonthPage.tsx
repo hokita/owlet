@@ -1,30 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
 import { signOut } from 'firebase/auth'
 import { auth } from '../firebase'
-import { api } from '../api'
 import type { NoteUpdate } from '../api'
 import { formatMonth, formatShortMonth, shiftMonth } from '../month'
 import type { YearMonth } from '../month'
-import { applyRefresh, applyUpdate, mergeNotes, replaceNote } from '../notes'
 import type { Note, NoteKind, NoteType } from '../notes'
 import Composer from '../components/Composer'
 import NoteRow from '../components/NoteRow'
 import GoalsPanel from '../components/GoalsPanel'
 import { useGoalStores } from '../goalStoresContext'
+import { useNoteStores } from '../noteStoresContext'
 import { useKeyboardInset } from '../useKeyboardInset'
 import { usePullToRefresh } from '../usePullToRefresh'
 import { useRefreshOnReturn } from '../useRefreshOnReturn'
 
-const UNDO_MS = 5000
+const NOTICE_MS = 5000
 
 const AUTO_REFRESH_MIN_MS = 30_000
 
 const REFRESHING_HEIGHT = 48
 
 const DEFAULT_COMPOSER_HEIGHT = 112
-
-const REFRESH_FAILED = "Couldn't refresh. Pull to try again."
 
 const SECTIONS: { type: NoteType; title: string }[] = [
   { type: 'event', title: 'Events' },
@@ -38,51 +35,21 @@ interface MonthPageProps {
 }
 
 export default function MonthPage({ month, onNavigate }: MonthPageProps) {
-  const [notes, setNotes] = useState<Note[]>([])
-  const [loaded, setLoaded] = useState(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [loadAttempt, setLoadAttempt] = useState(0)
-  const [error, setError] = useState<string | null>(null)
-  const [pendingNote, setPendingNote] = useState<Note | null>(null)
-  const pending = useRef<{ note: Note; timer: ReturnType<typeof setTimeout> } | null>(null)
-  const sendingDeletes = useRef(new Map<string, { note: Note }>())
+  const noteStores = useNoteStores()
+  const [store] = useState(() => noteStores.get(month))
+  const { notes, loaded, loadError, refreshError, error, pendingDelete, savingIds } =
+    useSyncExternalStore(store.subscribe, store.getState)
   const [editing, setEditing] = useState<Note | null>(null)
-  const savingEdits = useRef(new Map<string, { previous: Note; moving: boolean }>())
-  const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(new Set())
   const [notice, setNotice] = useState<string | null>(null)
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keyboardInset = useKeyboardInset()
   const [composerHeight, setComposerHeight] = useState(DEFAULT_COMPOSER_HEIGHT)
   const [refreshing, setRefreshing] = useState(false)
-  const [refreshError, setRefreshError] = useState<string | null>(null)
   const inFlight = useRef(false)
   const lastLoadStartedAt = useRef(0)
-  const localChanges = useRef<{
-    added: Set<string>
-    deleted: Set<string>
-    edited: Set<string>
-  } | null>(null)
   const mounted = useRef(true)
   const mainRef = useRef<HTMLElement>(null)
   const goalStores = useGoalStores()
-
-  const sendPendingDelete = useCallback((): Promise<void> => {
-    const current = pending.current
-    if (!current) return Promise.resolve()
-    clearTimeout(current.timer)
-    pending.current = null
-    setPendingNote(null)
-    const id = current.note.id
-    sendingDeletes.current.set(id, current)
-    return api
-      .deleteNote(month, id)
-      .catch((e: Error) => {
-        localChanges.current?.deleted.delete(id)
-        setNotes((prev) => mergeNotes(prev, [current.note]))
-        setError(`Could not delete: ${e.message}`)
-      })
-      .finally(() => sendingDeletes.current.delete(id))
-  }, [month])
 
   useEffect(() => {
     mounted.current = true
@@ -93,51 +60,23 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
   }, [])
 
   useEffect(() => {
-    let cancelled = false
     lastLoadStartedAt.current = Date.now()
-    api
-      .getReview(month)
-      .then((review) => {
-        if (cancelled) return
-        setNotes((prev) => mergeNotes(prev, review.notes))
-        setLoaded(true)
-      })
-      .catch((e: Error) => {
-        if (!cancelled) setLoadError(`Could not load: ${e.message}`)
-      })
+    void store.refresh()
     return () => {
-      cancelled = true
-      sendPendingDelete()
+      void store.flush()
     }
-  }, [month, loadAttempt, sendPendingDelete])
+  }, [store])
 
   function refresh() {
     if (inFlight.current) return
     inFlight.current = true
     void goalStores.get(month.year).refresh()
     lastLoadStartedAt.current = Date.now()
-    const deleted = new Set(sendingDeletes.current.keys())
-    if (pending.current) deleted.add(pending.current.note.id)
-    const edited = new Set<string>()
-    for (const [id, { moving }] of savingEdits.current) (moving ? deleted : edited).add(id)
-    const local = { added: new Set<string>(), deleted, edited }
-    localChanges.current = local
     setRefreshing(true)
-    api
-      .getReview(month)
-      .then((review) => {
-        if (!mounted.current) return
-        setNotes((prev) => applyRefresh(prev, review.notes, local))
-        setRefreshError(null)
-      })
-      .catch(() => {
-        if (mounted.current) setRefreshError(REFRESH_FAILED)
-      })
-      .finally(() => {
-        inFlight.current = false
-        localChanges.current = null
-        if (mounted.current) setRefreshing(false)
-      })
+    void store.refresh().finally(() => {
+      inFlight.current = false
+      if (mounted.current) setRefreshing(false)
+    })
   }
 
   useRefreshOnReturn(() => {
@@ -147,32 +86,10 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
 
   const pull = usePullToRefresh(mainRef, { onRefresh: refresh, enabled: loaded, refreshing })
 
-  async function handleAdd(input: { type: NoteType; text: string; kind?: NoteKind }) {
-    try {
-      const note = await api.addNote(month, input)
-      localChanges.current?.added.add(note.id)
-      setNotes((prev) => mergeNotes(prev, [note]))
-      setError(null)
-    } catch (e) {
-      setError(`Could not add: ${(e as Error).message}`)
-      throw e
-    }
-  }
-
   function showNotice(message: string) {
     if (noticeTimer.current) clearTimeout(noticeTimer.current)
     setNotice(message)
-    noticeTimer.current = setTimeout(() => setNotice(null), UNDO_MS)
-  }
-
-  function setSaving(id: string, saving: { previous: Note; moving: boolean } | null) {
-    if (saving) savingEdits.current.set(id, saving)
-    else savingEdits.current.delete(id)
-    setSavingIds(new Set(savingEdits.current.keys()))
-  }
-
-  function deletingCopy(id: string): { note: Note } | undefined {
-    return pending.current?.note.id === id ? pending.current : sendingDeletes.current.get(id)
+    noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS)
   }
 
   function handleSave(input: {
@@ -182,8 +99,6 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
     month: YearMonth
   }) {
     if (!editing) return
-    const previous = notes.find((n) => n.id === editing.id) ?? editing
-    const id = previous.id
     const moving = input.month.year !== month.year || input.month.month !== month.month
     const update: NoteUpdate = {}
     if (input.type !== editing.type) update.type = input.type
@@ -193,87 +108,24 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
     setEditing(null)
     if (Object.keys(update).length === 0) return
 
-    if (moving) {
-      localChanges.current?.deleted.add(id)
-      setNotes((prev) => prev.filter((n) => n.id !== id))
-    } else {
-      localChanges.current?.edited.add(id)
-      setNotes((prev) => replaceNote(prev, applyUpdate(previous, update)))
-    }
-    setSaving(id, { previous, moving })
-
-    api
-      .updateNote(month, id, update)
-      .then((saved) => {
-        if (!mounted.current) return
-        if (moving) {
-          showNotice(`Saved and moved to ${formatShortMonth(input.month)}`)
-        } else {
-          setNotes((prev) => replaceNote(prev, saved))
-          const deleting = deletingCopy(id)
-          if (deleting) deleting.note = saved
-        }
-        setError(null)
-      })
-      .catch((e: Error) => {
-        if (!mounted.current) return
-        if (e.message === 'API error: 404') {
-          localChanges.current?.deleted.add(id)
-          setNotes((prev) => prev.filter((n) => n.id !== id))
-          if (pending.current?.note.id === id) {
-            clearTimeout(pending.current.timer)
-            pending.current = null
-            setPendingNote(null)
-          }
-          setError('Could not save: the note no longer exists')
-          return
-        }
-        const deleting = deletingCopy(id)
-        if (deleting) {
-          deleting.note = previous
-        } else if (moving) {
-          localChanges.current?.deleted.delete(id)
-          setNotes((prev) => mergeNotes(prev, [previous]))
-        } else {
-          setNotes((prev) => replaceNote(prev, previous))
-        }
-        setError(`Could not save: ${e.message}`)
-      })
-      .finally(() => {
-        if (mounted.current) setSaving(id, null)
-        else savingEdits.current.delete(id)
-      })
+    void store.save(editing, update).then((result) => {
+      if (result === 'moved' && mounted.current) {
+        showNotice(`Saved and moved to ${formatShortMonth(input.month)}`)
+      }
+    })
   }
 
   function handleDelete(note: Note) {
+    if (savingIds.has(note.id)) return
     if (editing?.id === note.id) setEditing(null)
-    sendPendingDelete()
-    localChanges.current?.deleted.add(note.id)
-    setNotes((prev) => prev.filter((n) => n.id !== note.id))
-    pending.current = { note, timer: setTimeout(sendPendingDelete, UNDO_MS) }
-    setPendingNote(note)
+    store.remove(note)
     if (noticeTimer.current) clearTimeout(noticeTimer.current)
     setNotice(null)
   }
 
   async function handleSignOut() {
-    await Promise.all([sendPendingDelete(), goalStores.flushAll()])
+    await Promise.all([noteStores.flushAll(), goalStores.flushAll()])
     await signOut(auth)
-  }
-
-  function handleUndo() {
-    const current = pending.current
-    if (!current) return
-    clearTimeout(current.timer)
-    pending.current = null
-    setPendingNote(null)
-    localChanges.current?.deleted.delete(current.note.id)
-    setNotes((prev) => mergeNotes(prev, [current.note]))
-  }
-
-  function handleRetry() {
-    setLoadError(null)
-    setLoadAttempt((n) => n + 1)
   }
 
   return (
@@ -335,7 +187,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
             <span>{loadError}</span>
             <button
               type="button"
-              onClick={handleRetry}
+              onClick={() => void store.refresh()}
               className="min-h-11 cursor-pointer rounded-lg px-4 font-semibold"
             >
               Retry
@@ -392,7 +244,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
                           onDelete={() => handleDelete(note)}
                           onEdit={() => setEditing((cur) => (cur?.id === note.id ? cur : note))}
                           editing={editing?.id === note.id}
-                          editDisabled={savingIds.has(note.id)}
+                          saving={savingIds.has(note.id)}
                         />
                       ))}
                     </ul>
@@ -412,7 +264,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
         </div>
       </main>
 
-      {(pendingNote || notice) && (
+      {(pendingDelete || notice) && (
         <div
           role="status"
           style={
@@ -423,12 +275,12 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
           }
           className="fixed inset-x-0 bottom-[calc(var(--composer-height)+0.5rem+var(--keyboard-inset))] z-20 flex justify-center px-4"
         >
-          {pendingNote ? (
+          {pendingDelete ? (
             <div className="flex items-center gap-4 rounded-full bg-gray-900 py-1 pr-1 pl-5 text-sm text-white shadow-lg">
               <span>Deleted</span>
               <button
                 type="button"
-                onClick={handleUndo}
+                onClick={store.undo}
                 className="min-h-10 cursor-pointer rounded-full px-4 font-semibold text-yellow-300"
               >
                 Undo
@@ -443,7 +295,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
       )}
 
       <Composer
-        onAdd={handleAdd}
+        onAdd={store.add}
         editing={editing}
         month={month}
         onSave={handleSave}

@@ -7,11 +7,11 @@ interface NoteRowProps {
   onDelete: () => void
   onEdit: () => void
   editing: boolean
-  editDisabled: boolean
+  saving: boolean
 }
 
-export default function NoteRow({ note, onDelete, onEdit, editing, editDisabled }: NoteRowProps) {
-  const swipe = useSwipeToDelete(onDelete)
+export default function NoteRow({ note, onDelete, onEdit, editing, saving }: NoteRowProps) {
+  const swipe = useSwipeToDelete(onDelete, !saving)
   const offset = swipe.offset
   const kind = note.type === 'event' && note.kind ? KINDS[note.kind] : null
 
@@ -42,7 +42,7 @@ export default function NoteRow({ note, onDelete, onEdit, editing, editDisabled 
         <button
           type="button"
           onClick={handleEditClick}
-          disabled={editDisabled}
+          disabled={saving}
           aria-label={`Edit "${note.text}"`}
           className="min-w-0 flex-1 cursor-pointer rounded text-left text-base whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-blue-500"
         >
@@ -68,6 +68,7 @@ export default function NoteRow({ note, onDelete, onEdit, editing, editDisabled 
         <button
           type="button"
           onClick={onDelete}
+          disabled={saving}
           aria-label={`Delete "${note.text}"`}
           className="shrink-0 cursor-pointer rounded px-2 py-1 text-sm text-red-600 opacity-0 hover:bg-red-50 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus:not-sr-only [@media(hover:none)]:focus:opacity-100"
         >
