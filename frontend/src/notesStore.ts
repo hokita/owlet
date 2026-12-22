@@ -30,7 +30,8 @@ export interface MonthNotesStore {
   remove: (note: Note) => void
   undo: () => void
   flush: () => Promise<void>
-  receive: (note: Note) => void
+  version: () => number
+  receive: (note: Note, since: number) => void
 }
 
 export interface NoteStores {
@@ -157,6 +158,8 @@ function createMonthNotesStore(
     if (!settled(id)) return Promise.resolve('failed')
     const previous = state.notes.find((n) => n.id === id) ?? note
     const moveTo = update.moveTo
+    const target = moveTo && storeFor(moveTo)
+    const targetSince = target ? target.version() : 0
     touch(id)
     if (moveTo) without(id)
     else setNotes((notes) => replaceNote(notes, applyUpdate(previous, update)))
@@ -167,8 +170,8 @@ function createMonthNotesStore(
         (saved): SaveResult => {
           touch(id)
           set({ error: null })
-          if (moveTo) {
-            storeFor(moveTo).receive(saved)
+          if (target) {
+            target.receive(saved, targetSince)
             return 'moved'
           }
           setNotes((notes) => replaceNote(notes, saved))
@@ -208,7 +211,8 @@ function createMonthNotesStore(
     setNotes((notes) => mergeNotes(notes, [current.note]))
   }
 
-  function receive(note: Note) {
+  function receive(note: Note, since: number) {
+    if (!writable(note.id, since)) return
     touch(note.id)
     setNotes((notes) => mergeNotes(notes, [note]))
   }
@@ -225,6 +229,7 @@ function createMonthNotesStore(
     remove,
     undo,
     flush,
+    version: () => clock,
     receive,
   }
 }

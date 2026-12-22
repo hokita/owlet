@@ -77,6 +77,67 @@ describe('note stores', () => {
     expect(stores.get(december).getState().notes).toEqual([trip])
   })
 
+  describe('when a move answers after the note changed in its new month', () => {
+    async function moveAnsweringLate() {
+      const stores = createNoteStores()
+      const source = stores.get(november)
+      const target = stores.get(december)
+      mockApi.getReview.mockImplementation(async (ym) => ({
+        ...ym,
+        notes: ym.month === 11 ? [trip] : [],
+      }))
+      await Promise.all([source.refresh(), target.refresh()])
+      const move = defer<Note>()
+      mockApi.updateNote.mockReturnValueOnce(move.promise)
+      const moved = source.save(trip, { moveTo: december })
+      mockApi.getReview.mockResolvedValue({ ...december, notes: [trip] })
+      await target.refresh()
+      expect(target.getState().notes).toEqual([trip])
+      return { target, moved, answer: () => move.resolve(trip) }
+    }
+
+    it('keeps the newer edit', async () => {
+      const { target, moved, answer } = await moveAnsweringLate()
+      const edited = { ...trip, text: 'Trip!' }
+      mockApi.updateNote.mockResolvedValueOnce(edited)
+      expect(await target.save(trip, { text: 'Trip!' })).toBe('saved')
+
+      answer()
+      expect(await moved).toBe('moved')
+      expect(target.getState().notes).toEqual([edited])
+    })
+
+    it('keeps a pending delete', async () => {
+      const { target, moved, answer } = await moveAnsweringLate()
+      target.remove(trip)
+
+      answer()
+      await moved
+      expect(target.getState().notes).toEqual([])
+      expect(target.getState().pendingDelete).toEqual(trip)
+    })
+
+    it('keeps a finished delete', async () => {
+      const { target, moved, answer } = await moveAnsweringLate()
+      target.remove(trip)
+      await target.flush()
+
+      answer()
+      await moved
+      expect(target.getState().notes).toEqual([])
+    })
+
+    it('keeps a note moved on to another month out', async () => {
+      const { target, moved, answer } = await moveAnsweringLate()
+      mockApi.updateNote.mockResolvedValueOnce(trip)
+      expect(await target.save(trip, { moveTo: { year: 2027, month: 1 } })).toBe('moved')
+
+      answer()
+      await moved
+      expect(target.getState().notes).toEqual([])
+    })
+  })
+
   it('keeps a note hidden from a refresh while its delete is in flight', async () => {
     const stores = createNoteStores()
     const store = stores.get(november)
