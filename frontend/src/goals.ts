@@ -2,7 +2,7 @@ export const MAX_GOAL_TEXT = 200
 
 export const MAX_GOALS_PER_YEAR = 20
 
-export type GoalSource = 'app' | 'api'
+type GoalSource = 'app' | 'api'
 
 export interface Goal {
   id: string

@@ -79,7 +79,7 @@ function limited<A>(
   }
 }
 
-export function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): McpServer {
+function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): McpServer {
   const server = new McpServer({ name: 'owlet', version: '1.0.0' })
 
   server.registerTool(

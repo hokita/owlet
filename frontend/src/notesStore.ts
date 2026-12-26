@@ -9,7 +9,7 @@ const UNDO_MS = 5000
 
 const REFRESH_FAILED = "Couldn't refresh. Pull to try again."
 
-export interface MonthNotesState {
+interface MonthNotesState {
   notes: Note[]
   loaded: boolean
   loadError: string | null
@@ -19,9 +19,9 @@ export interface MonthNotesState {
   savingIds: ReadonlySet<string>
 }
 
-export type SaveResult = 'saved' | 'moved' | 'failed'
+type SaveResult = 'saved' | 'moved' | 'failed'
 
-export interface MonthNotesStore {
+interface MonthNotesStore {
   getState: () => MonthNotesState
   subscribe: (listener: () => void) => () => void
   refresh: () => Promise<void>
