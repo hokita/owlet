@@ -13,7 +13,7 @@ export const KINDS: Record<NoteKind, { label: string; emoji: string }> = {
   dev: { label: 'Dev', emoji: '💻' },
 }
 
-export type NoteSource = 'app' | 'api'
+type NoteSource = 'app' | 'api'
 
 export interface Note {
   id: string

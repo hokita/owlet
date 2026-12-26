@@ -13,7 +13,7 @@ export interface YearGoalsState {
   savingIds: ReadonlySet<string>
 }
 
-export interface YearGoalsStore {
+interface YearGoalsStore {
   getState: () => YearGoalsState
   subscribe: (listener: () => void) => () => void
   refresh: () => Promise<void>
@@ -29,7 +29,7 @@ export interface GoalStores {
   flushAll: () => Promise<void>
 }
 
-export function createYearGoalsStore(year: number): YearGoalsStore {
+function createYearGoalsStore(year: number): YearGoalsStore {
   let state: YearGoalsState = {
     goals: [],
     loaded: false,
