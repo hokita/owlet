@@ -258,6 +258,17 @@ describe('GoalsPanel', () => {
       expect(screen.queryByRole('status')).toBeNull()
     })
 
+    it('shows the red delete layer only while a goal is swiped', async () => {
+      await renderLoaded()
+      const content = within(panel()).getAllByTestId('goal-row-content')[0]
+      expect(within(panel()).queryByText('Delete', { selector: 'div' })).toBeNull()
+      fireEvent.touchStart(content, { touches: [{ clientX: 300, clientY: 10 }] })
+      fireEvent.touchMove(content, { touches: [{ clientX: 250, clientY: 10 }] })
+      expect(within(panel()).getByText('Delete', { selector: 'div' })).toBeInTheDocument()
+      fireEvent.touchEnd(content)
+      expect(within(panel()).queryByText('Delete', { selector: 'div' })).toBeNull()
+    })
+
     it('deletes on a long swipe left', async () => {
       await renderLoaded()
       const content = within(panel()).getAllByTestId('goal-row-content')[0]

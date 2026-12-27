@@ -48,6 +48,17 @@ describe('NoteRow', () => {
     expect(button).toHaveClass('wrap-anywhere')
   })
 
+  it('shows the red delete layer only while the row is swiped', () => {
+    renderRow()
+    const content = screen.getByTestId('note-row-content')
+    expect(screen.queryByText('Delete', { selector: 'div' })).not.toBeInTheDocument()
+    fireEvent.touchStart(content, { touches: [{ clientX: 300, clientY: 0 }] })
+    fireEvent.touchMove(content, { touches: [{ clientX: 250, clientY: 0 }] })
+    expect(screen.getByText('Delete', { selector: 'div' })).toBeInTheDocument()
+    fireEvent.touchEnd(content)
+    expect(screen.queryByText('Delete', { selector: 'div' })).not.toBeInTheDocument()
+  })
+
   it('lines the badge and Delete up with the first line', () => {
     renderRow()
     expect(screen.getByTestId('note-row-content')).toHaveClass('items-start')

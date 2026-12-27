@@ -90,7 +90,7 @@ export default function GoalsPanel({ year }: { year: number }) {
             {goals.goals.length === 0 && !goals.pendingDelete && (
               <p className="mb-2 text-sm text-gray-500">No goals for {year} yet</p>
             )}
-            <ul className="m-0 list-none overflow-hidden rounded-xl bg-white p-0 shadow-sm">
+            <ul className="m-0 list-none overflow-hidden rounded-lg bg-white p-0 shadow-sm">
               {goals.goals.map((goal) => (
                 <GoalRow
                   key={goal.id}
@@ -112,7 +112,7 @@ export default function GoalsPanel({ year }: { year: number }) {
                   <button
                     type="button"
                     onClick={goals.undo}
-                    className="min-h-10 cursor-pointer rounded-full px-4 font-semibold text-white underline"
+                    className="min-h-10 cursor-pointer rounded-lg px-4 font-semibold text-white underline"
                   >
                     Undo
                   </button>

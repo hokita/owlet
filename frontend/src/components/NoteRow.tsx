@@ -1,6 +1,7 @@
 import { KINDS } from '../notes'
 import type { Note } from '../notes'
 import { useSwipeToDelete } from '../useSwipeToDelete'
+import SwipeDeleteLayer from './SwipeDeleteLayer'
 
 interface NoteRowProps {
   note: Note
@@ -25,12 +26,7 @@ export default function NoteRow({ note, onDelete, onEdit, editing, saving }: Not
       aria-current={editing ? 'true' : undefined}
       className="group relative overflow-hidden border-b border-gray-100 last:border-b-0"
     >
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 flex items-center justify-end bg-red-600 px-4 text-sm font-medium text-white"
-      >
-        Delete
-      </div>
+      <SwipeDeleteLayer offset={offset} />
       <div
         data-testid="note-row-content"
         {...swipe.handlers}
@@ -44,7 +40,7 @@ export default function NoteRow({ note, onDelete, onEdit, editing, saving }: Not
           onClick={handleEditClick}
           disabled={saving}
           aria-label={`Edit "${note.text}"`}
-          className="min-w-0 flex-1 cursor-pointer rounded text-left text-base whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-blue-500"
+          className="min-w-0 flex-1 cursor-pointer rounded-lg text-left text-base whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-blue-500"
         >
           {kind && (
             <>
@@ -60,7 +56,7 @@ export default function NoteRow({ note, onDelete, onEdit, editing, saving }: Not
             role="img"
             aria-label="Added by an agent"
             title="Added by an agent"
-            className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500"
+            className="shrink-0 rounded-full bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500"
           >
             agent
           </span>
@@ -70,7 +66,7 @@ export default function NoteRow({ note, onDelete, onEdit, editing, saving }: Not
           onClick={onDelete}
           disabled={saving}
           aria-label={`Delete "${note.text}"`}
-          className="shrink-0 cursor-pointer rounded px-2 py-1 text-sm text-red-600 opacity-0 hover:bg-red-50 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus:not-sr-only [@media(hover:none)]:focus:opacity-100"
+          className="shrink-0 cursor-pointer rounded-lg px-2 py-1 text-sm text-red-600 opacity-0 hover:bg-red-50 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus:not-sr-only [@media(hover:none)]:focus:opacity-100"
         >
           Delete
         </button>

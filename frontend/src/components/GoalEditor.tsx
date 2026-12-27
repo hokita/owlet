@@ -82,14 +82,14 @@ export default function GoalEditor({
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-11 cursor-pointer rounded-full border border-gray-300 bg-white px-4 text-sm text-gray-700"
+          className="min-h-11 cursor-pointer rounded-lg border border-gray-300 bg-white px-4 text-sm text-gray-700"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={!canSubmit}
-          className="min-h-11 cursor-pointer rounded-full bg-blue-600 px-4 text-sm font-semibold text-white disabled:cursor-default disabled:opacity-40"
+          className="min-h-11 cursor-pointer rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white disabled:cursor-default disabled:opacity-40"
         >
           {submitLabel}
         </button>

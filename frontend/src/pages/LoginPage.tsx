@@ -30,7 +30,7 @@ export default function LoginPage() {
         <p className="text-sm text-gray-500 m-0">Your monthly review</p>
         <button
           onClick={handleSignIn}
-          className="px-6 py-3 text-base cursor-pointer rounded-md border border-gray-300 hover:bg-gray-50 active:bg-gray-100"
+          className="px-6 py-3 text-base cursor-pointer rounded-lg border border-gray-300 hover:bg-gray-50 active:bg-gray-100"
         >
           Sign in with Google
         </button>
