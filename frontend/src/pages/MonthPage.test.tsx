@@ -1207,8 +1207,7 @@ describe('MonthPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     }
 
-    const rowOf = (text: string) =>
-      screen.getByRole('button', { name: `Edit "${text}"` }).closest('li') as HTMLElement
+    const editButton = (text: string) => screen.getByRole('button', { name: `Edit "${text}"` })
 
     it('adds an event with a kind', async () => {
       await renderLoaded()
@@ -1227,7 +1226,9 @@ describe('MonthPage', () => {
         text: 'Zoo',
         kind: 'outing',
       })
-      expect(await within(section('Events')).findByRole('img', { name: 'Outing' })).toBeVisible()
+      expect(
+        await within(section('Events')).findByRole('button', { name: 'Edit "Zoo"' })
+      ).toHaveAccessibleDescription('Outing')
     })
 
     it('changes the kind and shows it before the save returns', async () => {
@@ -1237,7 +1238,7 @@ describe('MonthPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Work' }))
       save()
       expect(mockApi.updateNote).toHaveBeenCalledWith(november, 'n1', { kind: 'work' })
-      expect(within(rowOf('Dinner')).getByRole('img', { name: 'Work' })).toBeInTheDocument()
+      expect(editButton('Dinner')).toHaveAccessibleDescription('Work')
     })
 
     it('clears the kind when the type changes to learn', async () => {
@@ -1251,7 +1252,7 @@ describe('MonthPage', () => {
         kind: null,
       })
       expect(within(section('Learned')).getByText('Dinner')).toBeInTheDocument()
-      expect(within(rowOf('Dinner')).queryByRole('img')).toBeNull()
+      expect(editButton('Dinner')).not.toHaveAttribute('aria-describedby')
     })
 
     it('sends no kind on a text-only edit', async () => {
@@ -1272,15 +1273,16 @@ describe('MonthPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Dev' }))
       save()
       expect(mockApi.updateNote).toHaveBeenCalledWith(november, 'n1', { kind: 'dev' })
-      expect(within(rowOf('Dinner')).getByRole('img', { name: 'Dev' })).toBeInTheDocument()
+      expect(editButton('Dinner')).toHaveAccessibleDescription('Dev')
     })
 
     describe('with a kind the app does not know', () => {
       const legacy = { ...trip, text: 'Guitar', source: 'app', kind: 'hobby' }
 
-      it('shows the text without an emoji', async () => {
+      it('shows the text without a kind', async () => {
         await renderLoaded([legacy])
-        expect(within(rowOf('Guitar')).queryByRole('img')).toBeNull()
+        expect(editButton('Guitar')).not.toHaveAttribute('aria-describedby')
+        expect(editButton('Guitar').textContent).toBe('Guitar')
       })
 
       it('opens the edit sheet with no kind pressed', async () => {
@@ -1309,7 +1311,7 @@ describe('MonthPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Work' }))
       save()
       expect(await screen.findByRole('alert')).toHaveTextContent('Could not save')
-      expect(within(rowOf('Dinner')).getByRole('img', { name: 'Party' })).toBeInTheDocument()
+      expect(editButton('Dinner')).toHaveAccessibleDescription('Party')
     })
   })
 })

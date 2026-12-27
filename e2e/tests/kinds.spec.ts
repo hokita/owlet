@@ -10,35 +10,36 @@ test('picks, changes and drops an event kind in the app', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'March 2002' })).toBeVisible()
 
   const text = `kind ${run}`
-  const row = () => page.getByRole('listitem').filter({ hasText: text })
+  const edit = () => page.getByRole('button', { name: `Edit "${text}"` })
 
   await page.getByRole('button', { name: 'event', exact: true }).click()
   await page.getByRole('button', { name: 'Party', exact: true }).click()
   await page.getByRole('textbox', { name: 'New note' }).fill(text)
   await page.getByRole('button', { name: 'Add note' }).click()
-  await expect(row().getByRole('img', { name: 'Party' })).toBeVisible()
+  await expect(edit()).toHaveAccessibleDescription('Party')
+  await expect(edit().getByText('Party', { exact: true })).toBeVisible()
 
   await page.reload()
-  await expect(row().getByRole('img', { name: 'Party' })).toBeVisible()
+  await expect(edit()).toHaveAccessibleDescription('Party')
 
   await page.getByRole('button', { name: `Edit "${text}"` }).click()
   await page.getByRole('button', { name: 'Personal', exact: true }).click()
   await page.getByRole('button', { name: 'Save' }).click()
   await page.reload()
-  await expect(row().getByRole('img', { name: 'Personal' })).toBeVisible()
+  await expect(edit()).toHaveAccessibleDescription('Personal')
 
   await page.getByRole('button', { name: `Edit "${text}"` }).click()
   await page.getByRole('button', { name: 'Dev', exact: true }).click()
   await page.getByRole('button', { name: 'Save' }).click()
   await page.reload()
-  await expect(row().getByRole('img', { name: 'Dev' })).toBeVisible()
+  await expect(edit()).toHaveAccessibleDescription('Dev')
 
   await page.getByRole('button', { name: `Edit "${text}"` }).click()
   await page.getByRole('button', { name: 'learn', exact: true }).click()
   await page.getByRole('button', { name: 'Save' }).click()
   await page.reload()
   await expect(page.getByRole('region', { name: 'Learned' })).toContainText(text)
-  await expect(row().getByRole('img', { name: 'Dev' })).toHaveCount(0)
+  await expect(edit()).not.toHaveAttribute('aria-describedby')
 })
 
 test('an agent sets and clears an event kind over MCP', async ({ page, request }) => {
@@ -55,8 +56,8 @@ test('an agent sets and clears an event kind over MCP', async ({ page, request }
 
   await signIn(page)
   await page.goto('/2002/4')
-  const row = page.getByRole('listitem').filter({ hasText: text })
-  await expect(row.getByRole('img', { name: 'Work' })).toBeVisible()
+  const edit = page.getByRole('button', { name: `Edit "${text}"` })
+  await expect(edit).toHaveAccessibleDescription('Work')
 
   const cleared = await callMcpTool(request, 'update_note', {
     year: 2002,
@@ -66,8 +67,8 @@ test('an agent sets and clears an event kind over MCP', async ({ page, request }
   })
   expect(cleared).not.toContain('"isError":true')
   await page.reload()
-  await expect(row).toBeVisible()
-  await expect(row.getByRole('img', { name: 'Work' })).toHaveCount(0)
+  await expect(edit).toBeVisible()
+  await expect(edit).not.toHaveAttribute('aria-describedby')
 
   const rejected = await callMcpTool(request, 'add_note', {
     year: 2002,
@@ -81,8 +82,9 @@ test('an agent sets and clears an event kind over MCP', async ({ page, request }
   const devText = `agent dev ${run}`
   await addNoteOverMcp(request, { year: 2002, month: 4, type: 'event', text: devText, kind: 'dev' })
   await page.reload()
-  const devRow = page.getByRole('listitem').filter({ hasText: devText })
-  await expect(devRow.getByRole('img', { name: 'Dev' })).toBeVisible()
+  await expect(page.getByRole('button', { name: `Edit "${devText}"` })).toHaveAccessibleDescription(
+    'Dev'
+  )
 
   const hobby = await callMcpTool(request, 'add_note', {
     year: 2002,

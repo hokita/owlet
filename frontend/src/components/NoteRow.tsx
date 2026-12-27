@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { KINDS } from '../notes'
 import type { Note } from '../notes'
 import { useSwipeToDelete } from '../useSwipeToDelete'
@@ -17,6 +18,7 @@ export default function NoteRow({ note, onDelete, onEdit, editing, saving }: Not
   const offset = swipe.offset
   const kind = note.type === 'event' && note.kind ? note.kind : null
   const KindIcon = kind ? KIND_ICONS[kind] : null
+  const kindId = useId()
 
   function handleEditClick() {
     if (swipe.dragged()) return
@@ -42,16 +44,16 @@ export default function NoteRow({ note, onDelete, onEdit, editing, saving }: Not
           onClick={handleEditClick}
           disabled={saving}
           aria-label={`Edit "${note.text}"`}
+          aria-describedby={KindIcon ? kindId : undefined}
           className="min-w-0 flex-1 cursor-pointer rounded-lg text-left text-base whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-blue-500"
         >
-          {kind && KindIcon && (
-            <>
-              <span role="img" aria-label={KINDS[kind].label}>
-                <KindIcon aria-hidden="true" className="inline size-4 align-[-2px] text-gray-500" />
-              </span>{' '}
-            </>
-          )}
           {note.text}
+          {kind && KindIcon && (
+            <span id={kindId} className="mt-0.5 flex items-center gap-1.5 text-sm text-gray-500">
+              <KindIcon aria-hidden="true" className="size-4" />
+              {KINDS[kind].label}
+            </span>
+          )}
         </button>
         {note.source === 'api' && (
           <span

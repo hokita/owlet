@@ -1,0 +1,185 @@
+# owlet "Sections own their input" Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Events, Learned and Next steps sit side by side on desktop and stacked on phones. Each section has its own add row, and yearly goals move to their own tab.
+
+**Architecture:** Four PRs, each revertable on its own, with no backend, Firestore or MCP change. The month screen (`frontend/src/pages/MonthPage.tsx`) loses the goals block (step 2) and the fixed `Composer` (step 3). It gains per-section add rows (step 3) and a three-column grid (step 4).
+
+**Tech Stack:** React 18, Vite, TypeScript, Tailwind CSS 4, lucide-react, Vitest + Testing Library, Playwright against the Firebase emulators.
+
+**Spec:** the approved redesign page "owlet redesign: Sections own their input" (https://claude.ai/artifact/4AmG9Ad8YDpRscCEMcGX7w, approved 2026-12-28). The direction is "Sections own their input"; the alternative "Month journal" was not chosen.
+
+## State on 2026-12-28 and what changed since the page
+
+The page's as-is screenshots come from `df4a7ab` (2026-12-27). UI PRs #54 to #58 merged after that; origin/main is `e6ec92a`. This plan starts from `e6ec92a`. It keeps those PRs' decisions and drops the plan items they already delivered.
+
+| Page item                                        | On origin/main `e6ec92a`                                                                                                         | This plan                                             |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Step 1: add lucide-react                         | Done in #55 (`frontend/package.json`, `components/kindIcons.ts`)                                                                 | Dropped                                               |
+| Step 1: one Button for Composer and GoalEditor   | Done in #57 (`components/Button.tsx`)                                                                                            | Dropped                                               |
+| Step 1: kinds as icon plus label                 | Composer kind chips: done in #55 (`Composer.tsx:178-200`). Note rows: icon only, with a `role="img"` label (`NoteRow.tsx:47-55`) | Step 1 does the note rows only                        |
+| "One icon set replaces emoji and Unicode glyphs" | Emoji are gone (#55). One glyph is left: `·` in the collapsed goals header (`GoalsPanel.tsx:53`)                                 | Step 2 removes it with the collapse control           |
+| Section headings "Events / Learned / Next"       | #56 named them "Events / Learned / Next steps" (`MonthPage.tsx:28-32`)                                                           | Keep "Next steps" (#56)                               |
+| Card style in the mocks (1px border)             | Cards use `rounded-lg bg-white shadow-sm` (#53, one radius)                                                                      | Keep main's card style                                |
+| One filled primary                               | #57: one enabled filled button at a time (`MonthPage.test.tsx` "leaves Add goal as the only enabled main button…")               | Step 3 keeps it: one add row or editor open at a time |
+| Reduced motion                                   | #58                                                                                                                              | Keep: new animations get `motion-reduce:`             |
+
+Other differences from the page:
+
+- **Account icon at top right (mocks):** no step on the page covers it. Sign out stays a text button at the end of the month screen. It is not built unless asked.
+- **Counts next to section headings ("Events 4", mocks):** not in the page's step table. Step 4 adds them with the source line, because both state facts about the month.
+
+## Global Constraints
+
+- No backend, Firestore, firestore.rules or MCP change. Month URLs stay `/:year/:month`.
+- Swipe to delete with Undo, pull to refresh and refresh on return keep working.
+- Note types (`event | learn | next`) and kinds (`party | work | family | outing | personal | dev`) stay as data. Kind applies to events only.
+- Blue (`blue-600`) is the only accent. One radius (`rounded-lg`, plus `rounded-full` for pills). Icons come from lucide-react only.
+- Tap targets are at least 44px (`min-h-11`).
+- No code comments, no lint suppression, no type escapes (user CLAUDE.md).
+- TDD: a failing test before each production change.
+- Each PR includes as-is and to-be screenshots (1280×800 and 390×844), side by side, from a local emulator build with fake data. It also includes the full check run: frontend and backend lint, `tsc --noEmit`, knip, unit tests, backend emulator tests, e2e, `npm run build`.
+
+## Review Focus
+
+1. **Multi-line notes:** the kind line (step 1) and the inline editor (step 3) keep line breaks (`whitespace-pre-wrap`) and the auto-growing box (`useAutoGrow`).
+2. **A save in flight while the user opens another section's add row** (races.spec): the open row keeps its draft, and the note lands in its own section.
+3. **Editing a note's type:** it moves to another section when saved, and the editor closes without losing focus order.
+4. **Phone keyboard:** the inline add row stays visible above the keyboard, now that the fixed composer and `useKeyboardInset` padding are gone.
+5. **Back and forward between the month tab and the goals tab:** each restores the right tab and year (step 2).
+
+---
+
+## Step 1 (PR 1): Kind shown as icon plus label on note rows
+
+Branch `feat/redesign-icons`. This PR also adds this plan.
+
+### Task 1.1: NoteRow shows the kind under the note text
+
+**Files:**
+
+- Modify: `frontend/src/components/NoteRow.tsx:18-55`
+- Test: `frontend/src/components/NoteRow.test.tsx` (`describe('kinds')`)
+- Modify: `e2e/tests/kinds.spec.ts` (kind assertions on rows use `getByRole('img', …)`)
+
+**Interfaces:**
+
+- Produces: the note row's edit button carries the kind label as its accessible description (`aria-describedby`). Its accessible name stays `Edit "<text>"`, which every e2e spec uses.
+
+- [ ] **Step 1: Write the failing tests** in `NoteRow.test.tsx`, replacing the icon-only tests:
+  - `shows the kind as icon and label under an event's text`: for `kind: 'party'` and text `Team dinner`, the edit button has accessible description `Party`, contains an `svg`, and its `textContent` is `Team dinnerParty`. No `img` role is named `Party`.
+  - `keeps a multi-line event's text whole above the kind`: text `Trip\n- day 1` with `kind: 'outing'` gives `textContent` `Trip\n- day 1Outing`.
+  - `it.each` over all six kinds: the description equals `KINDS[kind].label`.
+  - Keep `shows the text alone without a kind` (no description) and `shows no kind on a learn note carrying a kind`.
+- [ ] **Step 2: Run** `cd frontend && npx vitest run src/components/NoteRow.test.tsx`. Expected: the new tests FAIL, because the button has no description.
+- [ ] **Step 3: Implement.** In `NoteRow`, render the text, then, for an event with a kind, a `<span id={kindId}>` on its own line with the icon (`aria-hidden`) and `KINDS[kind].label` in `text-sm text-gray-500`. `kindId` comes from `useId()`. Set `aria-describedby={kindId}` on the edit button. Remove the `role="img"` wrapper.
+- [ ] **Step 4: Run** the frontend suite (`npm test`). Expected: PASS.
+- [ ] **Step 5: Update `e2e/tests/kinds.spec.ts`:** row kind checks become `expect(row()).toHaveAccessibleDescription('Party')`, and the no-kind checks become `not.toHaveAccessibleDescription(…)`. Run the e2e suite. Expected: PASS.
+- [ ] **Step 6: Commit.**
+
+---
+
+## Step 2 (PR 2): Goals tab
+
+### Task 2.1: Routes for the month and goals tabs
+
+**Files:**
+
+- Modify: `frontend/src/month.ts` (add `parseGoalsPath`, `goalsPath`), `frontend/src/month.test.ts`
+- Modify: `frontend/src/App.tsx:13-61`, `frontend/src/App.test.tsx`
+
+**Interfaces:**
+
+- Produces: `goalsPath(year: number): string` returns `/${year}/goals`. `parseGoalsPath(pathname: string): number | null` accepts `/2026/goals` and `/2026/goals/` within 2000–2100 and returns `null` otherwise.
+- Produces: `App` holds `view: { tab: 'month'; month: YearMonth } | { tab: 'goals'; year: number; from: YearMonth }`. `from` is the month the user came from; the month tab returns to it.
+
+- [ ] Tests first: `month.test.ts` covers `parseGoalsPath` (valid, trailing slash, out of range, `/2026/13`), and `App.test.tsx` covers these four behaviors: `/2026/goals` opens the goals tab; the month tab pushes `/:year/:month`; back from goals returns to the month; a reload on `/2026/goals` stays on goals.
+- [ ] Implement with `history.pushState` and the existing `popstate` handler. `/` keeps meaning "current month".
+
+### Task 2.2: Tabs and the goals screen
+
+**Files:**
+
+- Create: `frontend/src/components/ViewTabs.tsx` (two links in a `nav`: month name and `<year> goals`; `aria-current="page"` on the active one)
+- Create: `frontend/src/pages/GoalsPage.tsx` (header with year arrows, title `<n> goals for <year>`, GoalsPanel body, "Plan <year+1> goals" button)
+- Modify: `frontend/src/components/GoalsPanel.tsx`: drop the collapse toggle and its localStorage key `owlet.goalsCollapsed` (the tab replaces it), drop the `·` glyph, add-row copy `Add a <year> goal`
+- Modify: `frontend/src/pages/MonthPage.tsx:212-224`: remove GoalsPanel and "Plan next year" from the month screen
+- Tests: `GoalsPanel.test.tsx`, new `GoalsPage.test.tsx`, `MonthPage.test.tsx`, `goalsAcrossMonths.test.tsx`; e2e `goals.spec.ts`, `goals-mcp.spec.ts` (open `/2003/goals` instead of `/2003/1`)
+
+**Decisions:**
+
+- Goals screen header shows `<year>` with Previous year and Next year buttons (44px), which push `/:year/goals`.
+- "Plan <year+1> goals" shows on the goals tab when `from.month === 12`. This is the same rule main uses on the month screen (`MonthPage.tsx:214`). It is a secondary `Button` with a `ChevronRight` icon, as in the mock.
+- Pull to refresh on the goals screen refreshes that year's goals.
+- Loading, empty and error states move with GoalsPanel unchanged (#49).
+
+- [ ] Failing tests first for each decision above, then implement, then run the unit and e2e suites, then commit.
+
+---
+
+## Step 3 (PR 3): Section add rows replace the fixed Composer
+
+**Main risk:** month, kinds, edit, multiline, races and reduced-motion specs all drive the Composer. Mitigation: split the existing Composer into a form that sits in a section, keeping its logic and tests, instead of writing a new one.
+
+### Task 3.1: NoteForm, the inline editor
+
+**Files:**
+
+- Create: `frontend/src/components/NoteForm.tsx` (out of `Composer.tsx`)
+- Create: `frontend/src/components/NoteForm.test.tsx` (moved from `Composer.test.tsx`)
+- Delete: `frontend/src/components/Composer.tsx`, `frontend/src/components/Composer.test.tsx`
+
+**Interfaces:**
+
+- Produces: `NoteForm` takes props `mode: { kind: 'add'; type: NoteType } | { kind: 'edit'; note: Note; month: YearMonth }`, `onAdd(input: { type: NoteType; text: string; kind?: NoteKind }): Promise<void>`, `onSave(input: { type: NoteType; text: string; kind: NoteKind | null; month: YearMonth }): void` and `onClose(): void`.
+- Add mode: the section fixes the type, so there are no type chips. Kind chips (icon plus label) show only for `event`. Buttons: Cancel (secondary) and `Add note` (primary, disabled while empty or sending). The form stays open after a successful add, keeping focus, so several notes can go in a row; Cancel or Escape closes it.
+- Edit mode: type chips stay (a note can change section), with the kind chips and the month input in the editor's top row (#54). Buttons: Cancel and Save.
+- Kept from Composer: 500-char limit with counter from 400, Cmd/Ctrl+Enter submits, IME-safe Enter, `useAutoGrow`, draft kept if a newer edit happened during send.
+- Dropped: `owlet.lastNoteType` (the section sets the type), fixed positioning, `onHeightChange`, and `DEFAULT_COMPOSER_HEIGHT` / `--composer-height` in MonthPage.
+
+### Task 3.2: Sections own the form
+
+**Files:**
+
+- Create: `frontend/src/components/NoteSection.tsx` (heading, list, add row; replaces the `SECTIONS.map` body at `MonthPage.tsx:226-253`)
+- Modify: `frontend/src/pages/MonthPage.tsx`: one `open` state, `{ kind: 'add'; type } | { kind: 'edit'; noteId } | null`, so only one form is open (keeps #57's one primary)
+- Modify: `frontend/src/components/NoteRow.tsx`: while editing, the row renders `NoteForm` in place of its content
+- Tests: `MonthPage.test.tsx`, `NoteRow.test.tsx`; e2e `month`, `kinds`, `edit`, `multiline`, `races`, `reduced-motion` get a helper `addNote(page, section, text, kind?)` in `e2e/fixtures/notes.ts`
+
+**Decisions:**
+
+- Add row copy: `Add event`, `Add learning`, `Add next step`, with a lucide `Plus` icon, in blue, at the end of each section's card.
+- An empty section shows only its add row inside the card. "Nothing yet. Add one below." goes away, because the add row says what to do.
+- The Undo and notice toasts sit at the bottom of the screen above the safe area, and `useKeyboardInset` keeps them above the phone keyboard.
+
+- [ ] Failing tests first for each Review Focus item 1–4, then implement, then run the full e2e suite, then commit.
+
+---
+
+## Step 4 (PR 4): Desktop columns, counts and the source line
+
+**Files:**
+
+- Modify: `frontend/src/pages/MonthPage.tsx`: `main` widens from `max-w-2xl` to `max-w-6xl`, and the sections sit in `grid gap-6 lg:grid-cols-3` (three columns from 1024px; stacked below that, as now)
+- Create: `frontend/src/noteSources.ts` with `describeSources(notes: Note[]): { line: string; perRow: boolean }`, plus `noteSources.test.ts`
+- Modify: `NoteRow.tsx`, `GoalRow.tsx`, `GoalsPage.tsx`: show the "agent" badge only when `perRow` is true
+- Modify: `NoteSection.tsx`: count after the heading (`Events 4`, in `text-gray-500`)
+
+**Decisions (copy):**
+
+| Notes in the month  | Source line                                     | Per-row badge      |
+| ------------------- | ----------------------------------------------- | ------------------ |
+| 0                   | none                                            | none               |
+| all from the agent  | `<n> notes this month, all added by your agent` | no                 |
+| none from the agent | `<n> notes this month`                          | no                 |
+| mixed               | `<n> notes this month, <k> added by your agent` | yes, on agent rows |
+
+Goals use the same rules, with the line `All <n> added by your agent` under the goals title when all came from the agent. Singular forms are `1 note`, and `All 1` becomes `Added by your agent`.
+
+- [ ] Failing tests first: one `noteSources.test.ts` case per table row, plus singular cases. Then a MonthPage test that the badge is gone when all notes come from the agent.
+- [ ] Screenshots at 1280 and 390, then commit.
+
+## Rollback
+
+Each step is one PR with no data or API change: revert the PR. `/:year/:month` stays valid throughout. `/:year/goals` is new in step 2 and goes away if step 2 is reverted.

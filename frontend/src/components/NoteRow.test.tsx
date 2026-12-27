@@ -1,7 +1,8 @@
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import NoteRow from './NoteRow'
+import { KINDS, NOTE_KINDS } from '../notes'
 import type { Note } from '../notes'
 
 const note: Note = {
@@ -188,35 +189,36 @@ describe('NoteRow', () => {
   describe('kinds', () => {
     const editButton = (text: string) => screen.getByRole('button', { name: `Edit "${text}"` })
 
-    it('shows the kind icon, not an emoji, before an event text', () => {
+    it("shows the kind as icon and label under an event's text", () => {
       renderRow({ note: { ...note, text: 'Team dinner', kind: 'party' } })
-      const icon = within(editButton('Team dinner')).getByRole('img', { name: 'Party' })
-      expect(icon.querySelector('svg')).not.toBeNull()
-      expect(icon).toHaveTextContent(/^$/)
-      expect(editButton('Team dinner').textContent).toBe(' Team dinner')
+      const button = editButton('Team dinner')
+      expect(button).toHaveAccessibleDescription('Party')
+      expect(button.querySelector('svg')).not.toBeNull()
+      expect(button.textContent).toBe('Team dinnerParty')
+      expect(screen.queryByRole('img', { name: 'Party' })).toBeNull()
     })
 
-    it('puts the icon on the first line of a multi-line event', () => {
+    it("keeps a multi-line event's text whole above the kind", () => {
       renderRow({ note: { ...note, text: 'Trip\n- day 1', kind: 'outing' } })
-      expect(screen.getByRole('button', { name: /^Edit "Trip/ }).textContent).toBe(' Trip\n- day 1')
+      expect(screen.getByRole('button', { name: /^Edit "Trip/ }).textContent).toBe(
+        'Trip\n- day 1Outing'
+      )
     })
 
-    it.each([
-      ['personal', 'Personal'],
-      ['dev', 'Dev'],
-    ] as const)('shows the %s icon', (kind, label) => {
+    it.each(NOTE_KINDS)('describes the %s kind by its label', (kind) => {
       renderRow({ note: { ...note, kind } })
-      expect(screen.getByRole('img', { name: label }).querySelector('svg')).not.toBeNull()
+      expect(editButton('Trip')).toHaveAccessibleDescription(KINDS[kind].label)
     })
 
     it('shows the text alone without a kind', () => {
       renderRow()
       expect(editButton('Trip').textContent).toBe('Trip')
+      expect(editButton('Trip')).not.toHaveAttribute('aria-describedby')
     })
 
-    it('shows no emoji on a learn note carrying a kind', () => {
+    it('shows no kind on a learn note carrying a kind', () => {
       renderRow({ note: { ...note, type: 'learn', kind: 'outing' } })
-      expect(screen.queryByRole('img', { name: 'Outing' })).toBeNull()
+      expect(editButton('Trip')).not.toHaveAttribute('aria-describedby')
       expect(editButton('Trip').textContent).toBe('Trip')
     })
   })
