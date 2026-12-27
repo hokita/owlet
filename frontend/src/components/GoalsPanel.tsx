@@ -43,8 +43,8 @@ export default function GoalsPanel({ year }: { year: number }) {
   }
 
   return (
-    <section aria-labelledby={headingId} className="mb-6">
-      <div className="-mt-3 flex items-center justify-between px-1">
+    <section aria-labelledby={headingId}>
+      <div className="flex items-center justify-between">
         <h2 id={headingId} className="m-0 text-sm font-semibold text-gray-700">
           {year} goals
         </h2>
@@ -55,7 +55,7 @@ export default function GoalsPanel({ year }: { year: number }) {
             onClick={toggle}
             aria-expanded={!collapsed}
             aria-controls={listId}
-            className="min-h-11 cursor-pointer px-1 text-gray-500"
+            className="min-h-11 min-w-11 cursor-pointer text-right text-gray-500"
           >
             {collapsed ? 'Show' : 'Hide'}
           </button>
@@ -88,7 +88,7 @@ export default function GoalsPanel({ year }: { year: number }) {
         ) : (
           <>
             {goals.goals.length === 0 && !goals.pendingDelete && (
-              <p className="mb-2 px-1 text-sm text-gray-500">No goals for {year} yet</p>
+              <p className="mb-2 text-sm text-gray-500">No goals for {year} yet</p>
             )}
             <ul className="m-0 list-none overflow-hidden rounded-xl bg-white p-0 shadow-sm">
               {goals.goals.map((goal) => (

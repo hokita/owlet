@@ -208,10 +208,9 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
           </p>
         )}
 
-        <GoalsPanel year={month.year} />
-
-        {month.month === 12 && (
-          <div className="-mt-5 mb-3 px-1">
+        <div className="mb-6">
+          <GoalsPanel year={month.year} />
+          {month.month === 12 && (
             <button
               type="button"
               onClick={() => onNavigate({ year: month.year + 1, month: 1 })}
@@ -219,8 +218,8 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
             >
               Plan {month.year + 1} goals →
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
         {!loaded
           ? !loadError && <ListSkeleton label="Loading notes" lists={SECTIONS.length} headings />
@@ -228,14 +227,11 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
               const items = notes.filter((n) => n.type === type)
               return (
                 <section key={type} aria-labelledby={`section-${type}`} className="mb-6">
-                  <h2
-                    id={`section-${type}`}
-                    className="mb-2 px-1 text-sm font-semibold text-gray-700"
-                  >
+                  <h2 id={`section-${type}`} className="mb-2 text-sm font-semibold text-gray-700">
                     {title}
                   </h2>
                   {items.length === 0 ? (
-                    <p className="px-1 text-sm text-gray-500">Nothing yet. Add one below.</p>
+                    <p className="text-sm text-gray-500">Nothing yet. Add one below.</p>
                   ) : (
                     <ul className="m-0 list-none overflow-hidden rounded-xl bg-white p-0 shadow-sm">
                       {items.map((note) => (
@@ -258,7 +254,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
           <button
             type="button"
             onClick={handleSignOut}
-            className="min-h-11 cursor-pointer px-2 text-sm text-gray-500"
+            className="min-h-11 min-w-11 cursor-pointer text-right text-sm text-gray-500"
           >
             Sign out
           </button>
