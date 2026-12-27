@@ -73,7 +73,7 @@ describe('GoalsPanel', () => {
   it('says when the year has no goals', async () => {
     await renderLoaded([])
     expect(screen.getByText('No goals for 2027 yet')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '+ Add a goal for 2027' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add a goal for 2027' })).toBeInTheDocument()
   })
 
   it('shows a load error with Retry', async () => {
@@ -87,7 +87,7 @@ describe('GoalsPanel', () => {
 
   describe('adding', () => {
     function openAdd() {
-      fireEvent.click(screen.getByRole('button', { name: '+ Add a goal for 2027' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Add a goal for 2027' }))
       return screen.getByRole('textbox', { name: 'New goal' })
     }
 
@@ -291,7 +291,7 @@ describe('GoalsPanel', () => {
 
     it('keeps typed text in open editors across Hide and Show', async () => {
       await renderLoaded()
-      fireEvent.click(screen.getByRole('button', { name: '+ Add a goal for 2027' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Add a goal for 2027' }))
       fireEvent.change(screen.getByRole('textbox', { name: 'New goal' }), {
         target: { value: 'Learn to swim' },
       })

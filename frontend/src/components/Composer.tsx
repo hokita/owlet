@@ -6,6 +6,8 @@ import { KINDS, NOTE_KINDS, NOTE_TYPES } from '../notes'
 import type { Note, NoteKind, NoteType } from '../notes'
 import { useAutoGrow } from '../useAutoGrow'
 import { useKeyboardInset } from '../useKeyboardInset'
+import { SendHorizontal } from 'lucide-react'
+import { KIND_ICONS } from './kindIcons'
 
 const NOTE_MAX = 500
 const COUNTER_FROM = 400
@@ -173,23 +175,26 @@ export default function Composer({
           </div>
         )}
         {activeType === 'event' && (
-          <div role="group" aria-label="Kind" className="flex gap-2">
-            {NOTE_KINDS.map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-label={KINDS[k].label}
-                aria-pressed={activeKind === k}
-                onClick={() => setActiveKind(activeKind === k ? null : k)}
-                className={`min-h-9 cursor-pointer rounded-full border px-3 text-base ${
-                  activeKind === k
-                    ? 'border-gray-900 bg-gray-900 text-white'
-                    : 'border-gray-300 bg-white text-gray-700'
-                }`}
-              >
-                {KINDS[k].emoji}
-              </button>
-            ))}
+          <div role="group" aria-label="Kind" className="flex flex-wrap gap-2">
+            {NOTE_KINDS.map((k) => {
+              const Icon = KIND_ICONS[k]
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={activeKind === k}
+                  onClick={() => setActiveKind(activeKind === k ? null : k)}
+                  className={`flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm ${
+                    activeKind === k
+                      ? 'border-gray-900 bg-gray-900 text-white'
+                      : 'border-gray-300 bg-white text-gray-700'
+                  }`}
+                >
+                  <Icon aria-hidden="true" className="size-4" />
+                  {KINDS[k].label}
+                </button>
+              )
+            })}
           </div>
         )}
         <div className="flex gap-2">
@@ -258,9 +263,9 @@ export default function Composer({
                 type="submit"
                 aria-label="Add note"
                 disabled={sending}
-                className="min-h-11 min-w-11 cursor-pointer rounded-lg bg-blue-600 px-4 text-white disabled:opacity-50"
+                className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg bg-blue-600 px-4 text-white disabled:opacity-50"
               >
-                ➤
+                <SendHorizontal aria-hidden="true" className="size-5" />
               </button>
             </>
           )}

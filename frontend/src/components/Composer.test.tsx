@@ -141,7 +141,7 @@ describe('Composer', () => {
     expect(onAdd).not.toHaveBeenCalled()
   })
 
-  it('Save, Cancel and ➤ stay at the bottom of the box', () => {
+  it('Save, Cancel and send stay at the bottom of the box', () => {
     render(composer())
     expect(screen.getByRole('textbox', { name: 'New note' }).parentElement).toHaveClass('items-end')
   })
@@ -441,7 +441,7 @@ describe('Composer', () => {
     it('shows the six kinds while event is selected', () => {
       render(composer())
       const buttons = within(kindGroup() as HTMLElement).getAllByRole('button')
-      expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      expect(buttons.map((b) => b.textContent)).toEqual([
         'Party',
         'Work',
         'Family',
@@ -449,7 +449,7 @@ describe('Composer', () => {
         'Personal',
         'Dev',
       ])
-      expect(buttons.map((b) => b.textContent)).toEqual(['🍻', '💼', '👨‍👩‍👧', '🎡', '🎨', '💻'])
+      expect(buttons.every((b) => b.querySelector('svg[aria-hidden="true"]'))).toBe(true)
       expect(pressedKinds()).toEqual([])
       fireEvent.click(screen.getByRole('button', { name: 'learn' }))
       expect(kindGroup()).toBeNull()

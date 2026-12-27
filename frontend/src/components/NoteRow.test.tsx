@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import NoteRow from './NoteRow'
@@ -188,26 +188,25 @@ describe('NoteRow', () => {
   describe('kinds', () => {
     const editButton = (text: string) => screen.getByRole('button', { name: `Edit "${text}"` })
 
-    it('shows the kind emoji before an event text', () => {
+    it('shows the kind icon, not an emoji, before an event text', () => {
       renderRow({ note: { ...note, text: 'Team dinner', kind: 'party' } })
-      expect(editButton('Team dinner').textContent).toBe('🍻 Team dinner')
-      expect(screen.getByRole('img', { name: 'Party' })).toHaveTextContent('🍻')
+      const icon = within(editButton('Team dinner')).getByRole('img', { name: 'Party' })
+      expect(icon.querySelector('svg')).not.toBeNull()
+      expect(icon).toHaveTextContent(/^$/)
+      expect(editButton('Team dinner').textContent).toBe(' Team dinner')
     })
 
-    it('puts the emoji on the first line of a multi-line event', () => {
+    it('puts the icon on the first line of a multi-line event', () => {
       renderRow({ note: { ...note, text: 'Trip\n- day 1', kind: 'outing' } })
-      expect(screen.getByRole('button', { name: /^Edit "Trip/ }).textContent).toBe(
-        '🎡 Trip\n- day 1'
-      )
+      expect(screen.getByRole('button', { name: /^Edit "Trip/ }).textContent).toBe(' Trip\n- day 1')
     })
 
     it.each([
-      ['personal', 'Personal', '🎨'],
-      ['dev', 'Dev', '💻'],
-    ] as const)('shows the %s emoji', (kind, label, emoji) => {
+      ['personal', 'Personal'],
+      ['dev', 'Dev'],
+    ] as const)('shows the %s icon', (kind, label) => {
       renderRow({ note: { ...note, kind } })
-      expect(editButton('Trip').textContent).toBe(`${emoji} Trip`)
-      expect(screen.getByRole('img', { name: label })).toHaveTextContent(emoji)
+      expect(screen.getByRole('img', { name: label }).querySelector('svg')).not.toBeNull()
     })
 
     it('shows the text alone without a kind', () => {

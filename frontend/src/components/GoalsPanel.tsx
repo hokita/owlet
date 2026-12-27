@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useYearGoals } from '../useYearGoals'
 import type { Goal } from '../goals'
 import GoalEditor from './GoalEditor'
@@ -132,9 +133,10 @@ export default function GoalsPanel({ year }: { year: number }) {
                   <button
                     type="button"
                     onClick={() => setAdding(true)}
-                    className="min-h-11 w-full cursor-pointer text-left text-base text-blue-600"
+                    className="flex min-h-11 w-full cursor-pointer items-center gap-1.5 text-left text-base text-blue-600"
                   >
-                    + Add a goal for {year}
+                    <Plus aria-hidden="true" className="size-4" />
+                    Add a goal for {year}
                   </button>
                 )}
               </li>
