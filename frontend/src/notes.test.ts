@@ -24,12 +24,12 @@ describe('replaceNote', () => {
 describe('KINDS', () => {
   it('labels the six kinds in order', () => {
     expect(KINDS).toEqual({
-      party: { label: 'Party', emoji: '🍻' },
-      work: { label: 'Work', emoji: '💼' },
-      family: { label: 'Family', emoji: '👨‍👩‍👧' },
-      outing: { label: 'Outing', emoji: '🎡' },
-      personal: { label: 'Personal', emoji: '🎨' },
-      dev: { label: 'Dev', emoji: '💻' },
+      party: { label: 'Party' },
+      work: { label: 'Work' },
+      family: { label: 'Family' },
+      outing: { label: 'Outing' },
+      personal: { label: 'Personal' },
+      dev: { label: 'Dev' },
     })
     expect(Object.keys(KINDS)).toEqual([...NOTE_KINDS])
   })

@@ -4,13 +4,13 @@ export type NoteType = (typeof NOTE_TYPES)[number]
 export const NOTE_KINDS = ['party', 'work', 'family', 'outing', 'personal', 'dev'] as const
 export type NoteKind = (typeof NOTE_KINDS)[number]
 
-export const KINDS: Record<NoteKind, { label: string; emoji: string }> = {
-  party: { label: 'Party', emoji: '🍻' },
-  work: { label: 'Work', emoji: '💼' },
-  family: { label: 'Family', emoji: '👨‍👩‍👧' },
-  outing: { label: 'Outing', emoji: '🎡' },
-  personal: { label: 'Personal', emoji: '🎨' },
-  dev: { label: 'Dev', emoji: '💻' },
+export const KINDS: Record<NoteKind, { label: string }> = {
+  party: { label: 'Party' },
+  work: { label: 'Work' },
+  family: { label: 'Family' },
+  outing: { label: 'Outing' },
+  personal: { label: 'Personal' },
+  dev: { label: 'Dev' },
 }
 
 type NoteSource = 'app' | 'api'

@@ -190,6 +190,15 @@ describe('MonthPage', () => {
     })
   })
 
+  it('draws the month arrows and the send button as icons, not text glyphs', async () => {
+    await renderLoaded([])
+    for (const name of ['Previous month', 'Next month', 'Add note']) {
+      const button = screen.getByRole('button', { name })
+      expect(button.textContent).toBe('')
+      expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    }
+  })
+
   it('goes to the previous and next month', async () => {
     const onNavigate = vi.fn()
     await renderLoaded([], onNavigate)
@@ -449,7 +458,7 @@ describe('MonthPage', () => {
       const onNavigate = vi.fn()
       mockApi.getReview.mockResolvedValue({ ...december, notes: [] })
       render(<MonthPage month={december} onNavigate={onNavigate} />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Plan 2027 goals →' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Plan 2027 goals' }))
       expect(onNavigate).toHaveBeenCalledWith({ year: 2027, month: 1 })
     })
 

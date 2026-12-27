@@ -125,7 +125,7 @@ describe('goals across months', () => {
     await openMonth('December 2026')
     fireEvent.click(await screen.findByRole('button', { name: 'Delete goal "Run"' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Plan 2027 goals →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Plan 2027 goals' }))
     await openMonth('January 2027')
     await act(async () => vi.advanceTimersByTime(5000))
     expect(mockApi.deleteGoal).toHaveBeenCalledWith(2026, 'g1')
@@ -140,7 +140,7 @@ describe('goals across months', () => {
     await openMonth('December 2026')
     fireEvent.click(await screen.findByRole('button', { name: 'Delete goal "Run"' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Plan 2027 goals →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Plan 2027 goals' }))
     await openMonth('January 2027')
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
 

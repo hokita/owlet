@@ -1,6 +1,7 @@
 import { KINDS } from '../notes'
 import type { Note } from '../notes'
 import { useSwipeToDelete } from '../useSwipeToDelete'
+import { KIND_ICONS } from './kindIcons'
 import SwipeDeleteLayer from './SwipeDeleteLayer'
 
 interface NoteRowProps {
@@ -14,7 +15,8 @@ interface NoteRowProps {
 export default function NoteRow({ note, onDelete, onEdit, editing, saving }: NoteRowProps) {
   const swipe = useSwipeToDelete(onDelete, !saving)
   const offset = swipe.offset
-  const kind = note.type === 'event' && note.kind ? KINDS[note.kind] : null
+  const kind = note.type === 'event' && note.kind ? note.kind : null
+  const KindIcon = kind ? KIND_ICONS[kind] : null
 
   function handleEditClick() {
     if (swipe.dragged()) return
@@ -42,10 +44,10 @@ export default function NoteRow({ note, onDelete, onEdit, editing, saving }: Not
           aria-label={`Edit "${note.text}"`}
           className="min-w-0 flex-1 cursor-pointer rounded-lg text-left text-base whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-blue-500"
         >
-          {kind && (
+          {kind && KindIcon && (
             <>
-              <span role="img" aria-label={kind.label}>
-                {kind.emoji}
+              <span role="img" aria-label={KINDS[kind].label}>
+                <KindIcon aria-hidden="true" className="inline size-4 align-[-2px] text-gray-500" />
               </span>{' '}
             </>
           )}

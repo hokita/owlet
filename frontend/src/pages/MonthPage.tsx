@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { signOut } from 'firebase/auth'
 import { auth } from '../firebase'
 import type { NoteUpdate } from '../api'
@@ -137,18 +138,18 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
             type="button"
             aria-label="Previous month"
             onClick={() => onNavigate(shiftMonth(month, -1))}
-            className="min-h-11 min-w-11 cursor-pointer text-lg text-gray-600"
+            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-gray-600"
           >
-            ‹
+            <ChevronLeft aria-hidden="true" className="size-5" />
           </button>
           <h1 className="m-0 text-lg font-semibold">{formatMonth(month)}</h1>
           <button
             type="button"
             aria-label="Next month"
             onClick={() => onNavigate(shiftMonth(month, 1))}
-            className="min-h-11 min-w-11 cursor-pointer text-lg text-gray-600"
+            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-gray-600"
           >
-            ›
+            <ChevronRight aria-hidden="true" className="size-5" />
           </button>
         </div>
       </header>
@@ -214,9 +215,10 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
             <button
               type="button"
               onClick={() => onNavigate({ year: month.year + 1, month: 1 })}
-              className="min-h-11 cursor-pointer text-sm font-medium text-blue-600"
+              className="flex min-h-11 cursor-pointer items-center gap-1 text-sm font-medium text-blue-600"
             >
-              Plan {month.year + 1} goals →
+              Plan {month.year + 1} goals
+              <ArrowRight aria-hidden="true" className="size-4" />
             </button>
           )}
         </div>
