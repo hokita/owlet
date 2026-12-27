@@ -25,8 +25,8 @@ test('adds notes of each type and deletes one', async ({ page }) => {
   }
 
   await expect(page.getByRole('region', { name: 'Events' })).toContainText(`event ${run}`)
-  await expect(page.getByRole('region', { name: 'Learns' })).toContainText(`learn ${run}`)
-  await expect(page.getByRole('region', { name: 'Nexts' })).toContainText(`next ${run}`)
+  await expect(page.getByRole('region', { name: 'Learned' })).toContainText(`learn ${run}`)
+  await expect(page.getByRole('region', { name: 'Next steps' })).toContainText(`next ${run}`)
 
   const deleted = page.waitForResponse((res) => res.request().method() === 'DELETE')
   await page.getByRole('button', { name: `Delete "learn ${run}"` }).click()

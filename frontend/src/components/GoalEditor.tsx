@@ -9,6 +9,7 @@ interface GoalEditorProps {
   label: string
   initial: string
   submitLabel: string
+  placeholder?: string
   onSubmit: (text: string) => Promise<void> | void
   onCancel: () => void
   clearOnSubmit?: boolean
@@ -18,6 +19,7 @@ export default function GoalEditor({
   label,
   initial,
   submitLabel,
+  placeholder,
   onSubmit,
   onCancel,
   clearOnSubmit = false,
@@ -66,6 +68,7 @@ export default function GoalEditor({
       <textarea
         ref={inputRef}
         aria-label={label}
+        placeholder={placeholder}
         rows={1}
         value={text}
         maxLength={MAX_GOAL_TEXT}

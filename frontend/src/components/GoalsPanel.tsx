@@ -124,7 +124,8 @@ export default function GoalsPanel({ year }: { year: number }) {
                   <GoalEditor
                     label="New goal"
                     initial=""
-                    submitLabel="Add"
+                    submitLabel="Add goal"
+                    placeholder={`What do you want to do in ${year}?`}
                     onSubmit={goals.add}
                     onCancel={() => setAdding(false)}
                     clearOnSubmit

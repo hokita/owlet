@@ -11,7 +11,7 @@ test('adds, edits, undoes a delete and deletes a goal on the month screen', asyn
 
   await goals.getByRole('button', { name: 'Add a goal for 2003' }).click()
   await goals.getByRole('textbox', { name: 'New goal' }).fill(`Half marathon ${run}`)
-  await goals.getByRole('button', { name: 'Add' }).click()
+  await goals.getByRole('button', { name: 'Add goal' }).click()
   await expect(
     goals.getByRole('button', { name: `Edit goal "Half marathon ${run}"` })
   ).toBeVisible()
@@ -50,7 +50,7 @@ test('December links to planning next year, and each year shows only its goals',
   const goals2003 = page.getByRole('region', { name: '2003 goals' })
   await goals2003.getByRole('button', { name: 'Add a goal for 2003' }).click()
   await goals2003.getByRole('textbox', { name: 'New goal' }).fill(`Plan ahead ${run}`)
-  await goals2003.getByRole('button', { name: 'Add' }).click()
+  await goals2003.getByRole('button', { name: 'Add goal' }).click()
   await expect(goals2003.getByText(`Plan ahead ${run}`)).toBeVisible()
 
   await page.goto('/2002/12')

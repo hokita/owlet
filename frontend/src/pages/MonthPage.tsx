@@ -27,8 +27,8 @@ const DEFAULT_COMPOSER_HEIGHT = 112
 
 const SECTIONS: { type: NoteType; title: string }[] = [
   { type: 'event', title: 'Events' },
-  { type: 'learn', title: 'Learns' },
-  { type: 'next', title: 'Nexts' },
+  { type: 'learn', title: 'Learned' },
+  { type: 'next', title: 'Next steps' },
 ]
 
 interface MonthPageProps {

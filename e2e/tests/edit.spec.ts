@@ -20,10 +20,10 @@ test("edits a note's text and type in the app", async ({ page }) => {
   await editor.fill(`edited ${run}`)
   await page.getByRole('button', { name: 'learn', exact: true }).click()
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('region', { name: 'Learns' })).toContainText(`edited ${run}`)
+  await expect(page.getByRole('region', { name: 'Learned' })).toContainText(`edited ${run}`)
 
   await page.reload()
-  await expect(page.getByRole('region', { name: 'Learns' })).toContainText(`edited ${run}`)
+  await expect(page.getByRole('region', { name: 'Learned' })).toContainText(`edited ${run}`)
   await expect(page.getByText(`edit ${run}`)).toHaveCount(0)
 })
 
