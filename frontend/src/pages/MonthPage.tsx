@@ -233,7 +233,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
                   {items.length === 0 ? (
                     <p className="text-sm text-gray-500">Nothing yet. Add one below.</p>
                   ) : (
-                    <ul className="m-0 list-none overflow-hidden rounded-xl bg-white p-0 shadow-sm">
+                    <ul className="m-0 list-none overflow-hidden rounded-lg bg-white p-0 shadow-sm">
                       {items.map((note) => (
                         <NoteRow
                           key={note.id}
