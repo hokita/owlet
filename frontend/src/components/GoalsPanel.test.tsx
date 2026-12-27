@@ -51,7 +51,7 @@ afterEach(() => {
 describe('GoalsPanel', () => {
   it('shows the year heading and the goals in order', async () => {
     await renderLoaded()
-    expect(screen.getByRole('heading', { name: '2027 goals' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '2027 goals' })).toHaveTextContent(/^2027 goals$/)
     expect(rows()).toEqual(['Run', 'Read 24 books'])
     expect(mockApi.getGoals).toHaveBeenCalledWith(2027)
   })

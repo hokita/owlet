@@ -45,11 +45,8 @@ export default function GoalsPanel({ year }: { year: number }) {
   return (
     <section aria-labelledby={headingId} className="mb-6">
       <div className="-mt-3 flex items-center justify-between px-1">
-        <h2
-          id={headingId}
-          className="m-0 text-xs font-semibold tracking-wider text-gray-500 uppercase"
-        >
-          <span aria-hidden="true">🎯</span> {year} goals
+        <h2 id={headingId} className="m-0 text-sm font-semibold text-gray-700">
+          {year} goals
         </h2>
         <div className="flex items-center gap-1 text-sm text-gray-400">
           {collapsed && goals.loaded && <span>{goals.goals.length} ·</span>}
