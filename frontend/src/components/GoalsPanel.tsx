@@ -3,6 +3,7 @@ import { useYearGoals } from '../useYearGoals'
 import type { Goal } from '../goals'
 import GoalEditor from './GoalEditor'
 import GoalRow from './GoalRow'
+import ListSkeleton from './ListSkeleton'
 
 const COLLAPSED_KEY = 'owlet.goalsCollapsed'
 
@@ -70,7 +71,7 @@ export default function GoalsPanel({ year }: { year: number }) {
             role="alert"
             className="mb-2 flex items-center justify-between gap-4 rounded-lg bg-red-50 py-1 pr-1 pl-4 text-sm text-red-700"
           >
-            <span>Couldn&apos;t load goals</span>
+            <span>Couldn&apos;t load {year} goals.</span>
             <button
               type="button"
               onClick={goals.retry}
@@ -86,11 +87,11 @@ export default function GoalsPanel({ year }: { year: number }) {
           </p>
         )}
         {!goals.loaded ? (
-          !goals.loadError && <p className="px-1 text-sm text-gray-500">Loading…</p>
+          !goals.loadError && <ListSkeleton label="Loading goals" lists={1} headings={false} />
         ) : (
           <>
             {goals.goals.length === 0 && !goals.pendingDelete && (
-              <p className="mb-2 px-1 text-sm text-gray-400">No goals for {year} yet</p>
+              <p className="mb-2 px-1 text-sm text-gray-500">No goals for {year} yet</p>
             )}
             <ul className="m-0 list-none overflow-hidden rounded-xl bg-white p-0 shadow-sm">
               {goals.goals.map((goal) => (

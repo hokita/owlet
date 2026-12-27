@@ -12,7 +12,7 @@ const REFRESH_FAILED = "Couldn't refresh. Pull to try again."
 interface MonthNotesState {
   notes: Note[]
   loaded: boolean
-  loadError: string | null
+  loadError: boolean
   refreshError: string | null
   error: string | null
   pendingDelete: Note | null
@@ -64,7 +64,7 @@ function createMonthNotesStore(
   let state: MonthNotesState = {
     notes: [],
     loaded: false,
-    loadError: null,
+    loadError: false,
     refreshError: null,
     error: null,
     pendingDelete: null,
@@ -214,7 +214,7 @@ function createMonthNotesStore(
   async function load(): Promise<void> {
     clock += 1
     const since = clock
-    if (!state.loaded) set({ loadError: null })
+    if (!state.loaded) set({ loadError: false })
     try {
       const review = await api.getReview(month)
       const seen = new Map(review.notes.map((n) => [n.id, n]))
@@ -231,12 +231,12 @@ function createMonthNotesStore(
       set({
         notes: mergeNotes([], [...notes.values()]),
         loaded: true,
-        loadError: null,
+        loadError: false,
         refreshError: null,
       })
-    } catch (e) {
+    } catch {
       if (state.loaded) set({ refreshError: REFRESH_FAILED })
-      else set({ loadError: `Could not load: ${(e as Error).message}` })
+      else set({ loadError: true })
     }
   }
 
