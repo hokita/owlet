@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { MAX_GOAL_TEXT, goalTextLength } from '../goals'
 import { useAutoGrow } from '../useAutoGrow'
+import Button from './Button'
 
 const COUNTER_FROM = 150
 
@@ -82,20 +83,12 @@ export default function GoalEditor({
             {text.length}/{MAX_GOAL_TEXT}
           </span>
         )}
-        <button
-          type="button"
-          onClick={onCancel}
-          className="min-h-11 cursor-pointer rounded-lg border border-gray-300 bg-white px-4 text-sm text-gray-700"
-        >
+        <Button variant="secondary" type="button" onClick={onCancel}>
           Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="min-h-11 cursor-pointer rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white disabled:cursor-default disabled:opacity-40"
-        >
+        </Button>
+        <Button variant="primary" type="submit" disabled={!canSubmit}>
           {submitLabel}
-        </button>
+        </Button>
       </div>
     </form>
   )
