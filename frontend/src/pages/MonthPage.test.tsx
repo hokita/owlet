@@ -201,6 +201,16 @@ describe('MonthPage', () => {
     }
   })
 
+  it('leaves Add goal as the only enabled main button while a goal is typed', async () => {
+    await renderLoaded([])
+    fireEvent.click(screen.getByRole('button', { name: /Add a goal for/ }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'New goal' }), {
+      target: { value: 'Learn to sail' },
+    })
+    expect(screen.getByRole('button', { name: 'Add goal' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Add note' })).toBeDisabled()
+  })
+
   it('goes to the previous and next month', async () => {
     const onNavigate = vi.fn()
     await renderLoaded([], onNavigate)

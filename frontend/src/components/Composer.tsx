@@ -8,6 +8,7 @@ import { useAutoGrow } from '../useAutoGrow'
 import { useKeyboardInset } from '../useKeyboardInset'
 import { SendHorizontal } from 'lucide-react'
 import { KIND_ICONS } from './kindIcons'
+import Button from './Button'
 
 const NOTE_MAX = 500
 const COUNTER_FROM = 400
@@ -229,20 +230,12 @@ export default function Composer({
                 onKeyDown={handleTextKeyDown}
                 className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-gray-300 px-3 py-2 text-base leading-6"
               />
-              <button
-                type="button"
-                onClick={onCancel}
-                className="min-h-11 cursor-pointer rounded-lg border border-gray-300 px-3 text-gray-700"
-              >
+              <Button variant="secondary" type="button" onClick={onCancel}>
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={!canSave}
-                className="min-h-11 cursor-pointer rounded-lg bg-blue-600 px-4 text-white disabled:opacity-50"
-              >
+              </Button>
+              <Button variant="primary" type="submit" disabled={!canSave}>
                 Save
-              </button>
+              </Button>
             </>
           ) : (
             <>
@@ -259,14 +252,14 @@ export default function Composer({
                 onKeyDown={handleTextKeyDown}
                 className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-gray-300 px-3 py-2 text-base leading-6"
               />
-              <button
+              <Button
+                variant="primary"
                 type="submit"
                 aria-label="Add note"
-                disabled={sending}
-                className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg bg-blue-600 px-4 text-white disabled:opacity-50"
+                disabled={sending || text.trim() === ''}
               >
                 <SendHorizontal aria-hidden="true" className="size-5" />
-              </button>
+              </Button>
             </>
           )}
         </div>

@@ -181,6 +181,15 @@ describe('Composer', () => {
     expect(onAdd).not.toHaveBeenCalled()
   })
 
+  it('enables the send button only once there is text to add', () => {
+    render(composer())
+    expect(screen.getByRole('button', { name: 'Add note' })).toBeDisabled()
+    type('   ')
+    expect(screen.getByRole('button', { name: 'Add note' })).toBeDisabled()
+    type('Trip')
+    expect(screen.getByRole('button', { name: 'Add note' })).toBeEnabled()
+  })
+
   it('keeps the text when adding fails', async () => {
     const onAdd = vi.fn().mockRejectedValue(new Error('API error: 500'))
     render(composer({ onAdd }))
