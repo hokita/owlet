@@ -165,7 +165,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
           className={`flex items-center justify-center gap-2 overflow-hidden text-sm text-gray-500 ${
             pull.state === 'pulling' || pull.state === 'armed'
               ? ''
-              : 'transition-[height] duration-200'
+              : 'transition-[height] duration-200 motion-reduce:transition-none'
           }`}
         >
           {pull.state === 'pulling' && 'Pull to refresh'}
@@ -174,7 +174,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
             <>
               <span
                 aria-hidden="true"
-                className="size-4 animate-spin rounded-full border-2 border-gray-300 border-t-gray-600"
+                className="size-4 animate-spin rounded-full motion-reduce:animate-none border-2 border-gray-300 border-t-gray-600"
               />
               Refreshing…
             </>
