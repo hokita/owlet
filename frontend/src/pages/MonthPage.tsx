@@ -282,7 +282,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
               <button
                 type="button"
                 onClick={store.undo}
-                className="min-h-10 cursor-pointer rounded-full px-4 font-semibold text-yellow-300"
+                className="min-h-10 cursor-pointer rounded-full px-4 font-semibold text-white underline"
               >
                 Undo
               </button>

@@ -27,7 +27,7 @@ export default function NoteRow({ note, onDelete, onEdit, editing, saving }: Not
     >
       <div
         aria-hidden="true"
-        className="absolute inset-0 flex items-center justify-end bg-red-500 px-4 text-sm font-medium text-white"
+        className="absolute inset-0 flex items-center justify-end bg-red-600 px-4 text-sm font-medium text-white"
       >
         Delete
       </div>

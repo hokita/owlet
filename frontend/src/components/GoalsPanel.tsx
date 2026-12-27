@@ -115,7 +115,7 @@ export default function GoalsPanel({ year }: { year: number }) {
                   <button
                     type="button"
                     onClick={goals.undo}
-                    className="min-h-10 cursor-pointer rounded-full px-4 font-semibold text-yellow-300"
+                    className="min-h-10 cursor-pointer rounded-full px-4 font-semibold text-white underline"
                   >
                     Undo
                   </button>
