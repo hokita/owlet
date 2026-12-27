@@ -35,7 +35,7 @@ export default function NoteRow({ note, onDelete, onEdit, editing, saving }: Not
         style={{ transform: `translateX(${offset}px)` }}
         className={`relative flex min-h-11 items-start gap-2 px-4 py-2 touch-pan-y ${
           editing ? 'bg-blue-50' : 'bg-white'
-        } ${offset === 0 ? 'transition-transform duration-200' : ''}`}
+        } ${offset === 0 ? 'transition-transform duration-200 motion-reduce:transition-none' : ''}`}
       >
         <button
           type="button"
