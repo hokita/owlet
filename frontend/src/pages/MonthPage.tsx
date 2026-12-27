@@ -9,6 +9,7 @@ import type { Note, NoteKind, NoteType } from '../notes'
 import Composer from '../components/Composer'
 import NoteRow from '../components/NoteRow'
 import GoalsPanel from '../components/GoalsPanel'
+import ListSkeleton from '../components/ListSkeleton'
 import { useGoalStores } from '../goalStoresContext'
 import { useNoteStores } from '../noteStoresContext'
 import { useKeyboardInset } from '../useKeyboardInset'
@@ -184,7 +185,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
             role="alert"
             className="mb-4 flex items-center justify-between gap-4 rounded-lg bg-red-50 py-1 pr-1 pl-4 text-sm text-red-700"
           >
-            <span>{loadError}</span>
+            <span>Couldn&apos;t load notes for {formatMonth(month)}.</span>
             <button
               type="button"
               onClick={() => void store.refresh()}
@@ -222,7 +223,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
         )}
 
         {!loaded
-          ? !loadError && <p className="text-sm text-gray-500">Loading…</p>
+          ? !loadError && <ListSkeleton label="Loading notes" lists={SECTIONS.length} headings />
           : SECTIONS.map(({ type, title }) => {
               const items = notes.filter((n) => n.type === type)
               return (
@@ -234,7 +235,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
                     {title}
                   </h2>
                   {items.length === 0 ? (
-                    <p className="px-1 text-sm text-gray-400">Nothing yet</p>
+                    <p className="px-1 text-sm text-gray-500">Nothing yet. Add one below.</p>
                   ) : (
                     <ul className="m-0 list-none overflow-hidden rounded-xl bg-white p-0 shadow-sm">
                       {items.map((note) => (

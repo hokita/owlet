@@ -21,7 +21,9 @@ const read: Goal = {
 async function renderLoaded(goals: Goal[] = [run, read]) {
   mockApi.getGoals.mockResolvedValue({ year: 2027, goals })
   const view = render(<GoalsPanel year={2027} />, { wrapper: GoalsProvider })
-  await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
+  await waitFor(() =>
+    expect(screen.queryByRole('status', { name: 'Loading goals' })).not.toBeInTheDocument()
+  )
   return view
 }
 
@@ -61,6 +63,13 @@ describe('GoalsPanel', () => {
     expect(within(agentRow).getByRole('img', { name: 'Added by an agent' })).toBeInTheDocument()
   })
 
+  it('shows one placeholder for the goals while they load', () => {
+    mockApi.getGoals.mockReturnValue(new Promise(() => {}))
+    render(<GoalsPanel year={2027} />, { wrapper: GoalsProvider })
+    expect(screen.getByRole('status', { name: 'Loading goals' })).toBeInTheDocument()
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
+  })
+
   it('says when the year has no goals', async () => {
     await renderLoaded([])
     expect(screen.getByText('No goals for 2027 yet')).toBeInTheDocument()
@@ -70,7 +79,7 @@ describe('GoalsPanel', () => {
   it('shows a load error with Retry', async () => {
     mockApi.getGoals.mockRejectedValueOnce(new Error('API error: 500'))
     render(<GoalsPanel year={2027} />, { wrapper: GoalsProvider })
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load goals")
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load 2027 goals.")
     mockApi.getGoals.mockResolvedValue({ year: 2027, goals: [run] })
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(rows()).toEqual(['Run']))

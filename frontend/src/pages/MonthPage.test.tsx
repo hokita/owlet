@@ -133,13 +133,23 @@ describe('MonthPage', () => {
       expect.stringContaining('Run'),
     ])
     expect(within(section('Learns')).getByText('Firestore')).toBeInTheDocument()
-    expect(within(section('Nexts')).getByText('Nothing yet')).toBeInTheDocument()
+    expect(within(section('Nexts')).getByText('Nothing yet. Add one below.')).toBeInTheDocument()
   })
 
-  it('shows an error when loading fails', async () => {
+  it('shows one placeholder for the notes while the month loads', async () => {
+    deferReview()
+    render(<MonthPage month={november} onNavigate={vi.fn()} />)
+    expect(screen.getByRole('status', { name: 'Loading notes' })).toBeInTheDocument()
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
+  })
+
+  it('says in plain words which month failed to load', async () => {
     mockApi.getReview.mockRejectedValue(new Error('API error: 401'))
     render(<MonthPage month={november} onNavigate={vi.fn()} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load: API error: 401')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("Couldn't load notes for November 2026.")
+    expect(alert).not.toHaveTextContent('API error')
+    expect(screen.queryByRole('status', { name: 'Loading notes' })).not.toBeInTheDocument()
   })
 
   describe('when loading fails', () => {
@@ -157,9 +167,9 @@ describe('MonthPage', () => {
       addNote('Read')
       await waitFor(() => expect(screen.getByRole('textbox', { name: 'New note' })).toHaveValue(''))
 
-      expect(screen.getByRole('alert')).toHaveTextContent('Could not load: API error: 500')
+      expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load notes for November 2026.")
       expect(screen.queryByRole('region', { name: 'Events' })).not.toBeInTheDocument()
-      expect(screen.queryByText('Nothing yet')).not.toBeInTheDocument()
+      expect(screen.queryByText('Nothing yet. Add one below.')).not.toBeInTheDocument()
     })
 
     it('Retry loads the month, including notes added meanwhile', async () => {
@@ -421,7 +431,7 @@ describe('MonthPage', () => {
       mockApi.getGoals.mockRejectedValue(new Error('API error: 500'))
       await renderLoaded()
       expect(await within(section('2026 goals')).findByRole('alert')).toHaveTextContent(
-        "Couldn't load goals"
+        "Couldn't load 2026 goals."
       )
       expect(within(section('Events')).getByText('Trip')).toBeInTheDocument()
     })
@@ -511,7 +521,7 @@ describe('MonthPage', () => {
       expect(screen.getByText('Trip')).toBeInTheDocument()
       expect(screen.getByText('Firestore')).toBeInTheDocument()
       expect(screen.getByText('Run')).toBeInTheDocument()
-      expect(screen.queryByText(/Could not load/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/load notes/)).not.toBeInTheDocument()
     })
 
     it('the next successful refresh clears the failure', async () => {
