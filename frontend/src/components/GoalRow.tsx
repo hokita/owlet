@@ -49,7 +49,7 @@ export default function GoalRow({
     <li className="group relative overflow-hidden border-b border-gray-100 last:border-b-0">
       <div
         aria-hidden="true"
-        className="absolute inset-0 flex items-center justify-end bg-red-500 px-4 text-sm font-medium text-white"
+        className="absolute inset-0 flex items-center justify-end bg-red-600 px-4 text-sm font-medium text-white"
       >
         Delete
       </div>
