@@ -137,7 +137,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
             type="button"
             aria-label="Previous month"
             onClick={() => onNavigate(shiftMonth(month, -1))}
-            className="min-h-11 min-w-11 cursor-pointer text-2xl text-gray-600"
+            className="min-h-11 min-w-11 cursor-pointer text-lg text-gray-600"
           >
             ‹
           </button>
@@ -146,7 +146,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
             type="button"
             aria-label="Next month"
             onClick={() => onNavigate(shiftMonth(month, 1))}
-            className="min-h-11 min-w-11 cursor-pointer text-2xl text-gray-600"
+            className="min-h-11 min-w-11 cursor-pointer text-lg text-gray-600"
           >
             ›
           </button>
@@ -230,7 +230,7 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
                 <section key={type} aria-labelledby={`section-${type}`} className="mb-6">
                   <h2
                     id={`section-${type}`}
-                    className="mb-2 px-1 text-xs font-semibold tracking-wider text-gray-500 uppercase"
+                    className="mb-2 px-1 text-sm font-semibold text-gray-700"
                   >
                     {title}
                   </h2>
