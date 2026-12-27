@@ -91,13 +91,19 @@ describe('GoalsPanel', () => {
       return screen.getByRole('textbox', { name: 'New goal' })
     }
 
+    it('asks what the goal is and names the button Add goal', async () => {
+      await renderLoaded([run])
+      expect(openAdd()).toHaveAttribute('placeholder', 'What do you want to do in 2027?')
+      expect(screen.getByRole('button', { name: 'Add goal' })).toBeInTheDocument()
+    })
+
     it('adds a trimmed goal and keeps the box open and empty', async () => {
       await renderLoaded([run])
       const box = openAdd()
       expect(box).toHaveFocus()
       mockApi.addGoal.mockResolvedValue(read)
       fireEvent.change(box, { target: { value: '  Read 24 books ' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Add goal' }))
       await waitFor(() => expect(rows()).toEqual(['Run', 'Read 24 books']))
       expect(mockApi.addGoal).toHaveBeenCalledWith(2027, 'Read 24 books')
       expect(screen.getByRole('textbox', { name: 'New goal' })).toHaveValue('')
@@ -109,7 +115,7 @@ describe('GoalsPanel', () => {
       let resolve: (goal: Goal) => void = () => {}
       mockApi.addGoal.mockReturnValue(new Promise((r) => (resolve = r)))
       fireEvent.change(box, { target: { value: 'Read 24 books' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Add goal' }))
       fireEvent.change(box, { target: { value: 'Learn to swim' } })
       await act(async () => resolve(read))
       expect(rows()).toEqual(['Run', 'Read 24 books'])
@@ -137,7 +143,7 @@ describe('GoalsPanel', () => {
       const box = openAdd()
       mockApi.addGoal.mockRejectedValue(new Error('API error: 409'))
       fireEvent.change(box, { target: { value: 'One more' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Add goal' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Could not add: 2027 already has 20 goals'
       )
@@ -147,7 +153,7 @@ describe('GoalsPanel', () => {
     it("can't add an empty goal", async () => {
       await renderLoaded([run])
       fireEvent.change(openAdd(), { target: { value: '   ' } })
-      expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Add goal' })).toBeDisabled()
     })
 
     it('limits a goal to 200 characters and counts from 150', async () => {

@@ -132,8 +132,10 @@ describe('MonthPage', () => {
       expect.stringContaining('Trip'),
       expect.stringContaining('Run'),
     ])
-    expect(within(section('Learns')).getByText('Firestore')).toBeInTheDocument()
-    expect(within(section('Nexts')).getByText('Nothing yet. Add one below.')).toBeInTheDocument()
+    expect(within(section('Learned')).getByText('Firestore')).toBeInTheDocument()
+    expect(
+      within(section('Next steps')).getByText('Nothing yet. Add one below.')
+    ).toBeInTheDocument()
   })
 
   it('shows one placeholder for the notes while the month loads', async () => {
@@ -183,8 +185,8 @@ describe('MonthPage', () => {
 
       await screen.findByRole('region', { name: 'Events' })
       expect(within(section('Events')).getByText('Trip')).toBeInTheDocument()
-      expect(within(section('Learns')).getByText('Firestore')).toBeInTheDocument()
-      expect(within(section('Nexts')).getByText('Read')).toBeInTheDocument()
+      expect(within(section('Learned')).getByText('Firestore')).toBeInTheDocument()
+      expect(within(section('Next steps')).getByText('Read')).toBeInTheDocument()
       expect(mockApi.getReview).toHaveBeenCalledTimes(2)
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
@@ -214,7 +216,7 @@ describe('MonthPage', () => {
     mockApi.addNote.mockResolvedValue(next)
     fireEvent.click(screen.getByRole('button', { name: 'next' }))
     addNote('Read')
-    expect(await within(section('Nexts')).findByText('Read')).toBeInTheDocument()
+    expect(await within(section('Next steps')).findByText('Read')).toBeInTheDocument()
     expect(mockApi.addNote).toHaveBeenCalledWith(november, { type: 'next', text: 'Read' })
   })
 
@@ -554,7 +556,7 @@ describe('MonthPage', () => {
       expect(await screen.findByText('Read')).toBeInTheDocument()
 
       await review.resolve([trip, firestore, run])
-      expect(within(section('Nexts')).getByText('Read')).toBeInTheDocument()
+      expect(within(section('Next steps')).getByText('Read')).toBeInTheDocument()
     })
 
     it('a note deleted during a refresh stays gone', async () => {
@@ -722,12 +724,12 @@ describe('MonthPage', () => {
         text: 'Trip!',
         type: 'learn',
       })
-      expect(within(section('Learns')).getByText('Trip!')).toBeInTheDocument()
+      expect(within(section('Learned')).getByText('Trip!')).toBeInTheDocument()
       expect(within(section('Events')).queryByText('Trip')).not.toBeInTheDocument()
       expect(screen.getByRole('textbox', { name: 'New note' })).toBeInTheDocument()
 
       await update.resolve({ ...tripEdited, type: 'learn' })
-      expect(within(section('Learns')).getByText('Trip!')).toBeInTheDocument()
+      expect(within(section('Learned')).getByText('Trip!')).toBeInTheDocument()
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
@@ -834,9 +836,9 @@ describe('MonthPage', () => {
       save()
 
       expect(mockApi.updateNote).toHaveBeenCalledWith(november, 'n1', { type: 'learn' })
-      expect(within(section('Learns')).getByText('Trip (Muse)')).toBeInTheDocument()
+      expect(within(section('Learned')).getByText('Trip (Muse)')).toBeInTheDocument()
       await update.resolve({ ...trip, text: 'Trip (Muse)', type: 'learn' })
-      expect(within(section('Learns')).getByText('Trip (Muse)')).toBeInTheDocument()
+      expect(within(section('Learned')).getByText('Trip (Muse)')).toBeInTheDocument()
     })
 
     it('saving with nothing changed after a refresh sends nothing', async () => {
@@ -1238,7 +1240,7 @@ describe('MonthPage', () => {
         type: 'learn',
         kind: null,
       })
-      expect(within(section('Learns')).getByText('Dinner')).toBeInTheDocument()
+      expect(within(section('Learned')).getByText('Dinner')).toBeInTheDocument()
       expect(within(rowOf('Dinner')).queryByRole('img')).toBeNull()
     })
 

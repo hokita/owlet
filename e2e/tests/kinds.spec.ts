@@ -37,7 +37,7 @@ test('picks, changes and drops an event kind in the app', async ({ page }) => {
   await page.getByRole('button', { name: 'learn', exact: true }).click()
   await page.getByRole('button', { name: 'Save' }).click()
   await page.reload()
-  await expect(page.getByRole('region', { name: 'Learns' })).toContainText(text)
+  await expect(page.getByRole('region', { name: 'Learned' })).toContainText(text)
   await expect(row().getByRole('img', { name: 'Dev' })).toHaveCount(0)
 })
 
