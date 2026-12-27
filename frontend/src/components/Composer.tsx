@@ -158,7 +158,20 @@ export default function Composer({
       className="fixed inset-x-0 z-10 border-t border-gray-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
     >
       <div className="mx-auto flex max-w-2xl flex-col gap-2 px-4 pt-2 pb-2">
-        {editing && <p className="text-xs text-gray-500">Editing</p>}
+        {editing && (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-gray-500">Editing</p>
+            <input
+              type="month"
+              aria-label="Month"
+              min={MONTH_INPUT_MIN}
+              max={MONTH_INPUT_MAX}
+              value={editMonth}
+              onChange={(e) => setEditMonth(e.target.value)}
+              className="min-h-9 rounded-lg border border-gray-300 px-2 text-base"
+            />
+          </div>
+        )}
         {activeType === 'event' && (
           <div role="group" aria-label="Kind" className="flex gap-2">
             {NOTE_KINDS.map((k) => (
@@ -195,17 +208,6 @@ export default function Composer({
               {t}
             </button>
           ))}
-          {editing && (
-            <input
-              type="month"
-              aria-label="Month"
-              min={MONTH_INPUT_MIN}
-              max={MONTH_INPUT_MAX}
-              value={editMonth}
-              onChange={(e) => setEditMonth(e.target.value)}
-              className="ml-auto min-h-9 min-w-0 rounded-lg border border-gray-300 px-2 text-base"
-            />
-          )}
         </div>
         <div className="flex items-end gap-2">
           {editing ? (
