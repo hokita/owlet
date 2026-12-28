@@ -29,3 +29,9 @@ export async function addNote(page: Page, type: NoteType, text: string, kind?: s
   await noteSection(page, type).getByRole('button', { name: 'Add note' }).click()
   await expect(page.getByRole('button', { name: `Edit "${text}"` })).toBeVisible()
 }
+
+export async function saveEdit(page: Page) {
+  const saved = page.waitForResponse((res) => res.request().method() === 'PATCH')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  expect((await saved).ok()).toBe(true)
+}

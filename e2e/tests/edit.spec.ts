@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
-import { addNote, noteSection } from '../fixtures/notes'
+import { addNote, noteSection, saveEdit } from '../fixtures/notes'
 import { addNoteOverMcp, callMcpTool, parseToolText } from '../fixtures/mcp'
 
 const run = Date.now()
@@ -17,7 +17,7 @@ test("edits a note's text and type in the app", async ({ page }) => {
   await expect(editor).toBeFocused()
   await editor.fill(`edited ${run}`)
   await page.getByRole('button', { name: 'learn', exact: true }).click()
-  await page.getByRole('button', { name: 'Save' }).click()
+  await saveEdit(page)
   await expect(page.getByRole('region', { name: 'Learned' })).toContainText(`edited ${run}`)
 
   await page.reload()

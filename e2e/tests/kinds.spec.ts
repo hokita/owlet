@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
-import { addNote } from '../fixtures/notes'
+import { addNote, saveEdit } from '../fixtures/notes'
 import { addNoteOverMcp, callMcpTool, parseToolText } from '../fixtures/mcp'
 
 const run = Date.now()
@@ -22,19 +22,19 @@ test('picks, changes and drops an event kind in the app', async ({ page }) => {
 
   await page.getByRole('button', { name: `Edit "${text}"` }).click()
   await page.getByRole('button', { name: 'Personal', exact: true }).click()
-  await page.getByRole('button', { name: 'Save' }).click()
+  await saveEdit(page)
   await page.reload()
   await expect(edit()).toHaveAccessibleDescription('Personal')
 
   await page.getByRole('button', { name: `Edit "${text}"` }).click()
   await page.getByRole('button', { name: 'Dev', exact: true }).click()
-  await page.getByRole('button', { name: 'Save' }).click()
+  await saveEdit(page)
   await page.reload()
   await expect(edit()).toHaveAccessibleDescription('Dev')
 
   await page.getByRole('button', { name: `Edit "${text}"` }).click()
   await page.getByRole('button', { name: 'learn', exact: true }).click()
-  await page.getByRole('button', { name: 'Save' }).click()
+  await saveEdit(page)
   await page.reload()
   await expect(page.getByRole('region', { name: 'Learned' })).toContainText(text)
   await expect(edit()).not.toHaveAttribute('aria-describedby')
