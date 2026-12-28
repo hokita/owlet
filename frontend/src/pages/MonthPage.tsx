@@ -14,6 +14,7 @@ import NoteRow from '../components/NoteRow'
 import NoteSection from '../components/NoteSection'
 import ListSkeleton from '../components/ListSkeleton'
 import { describeNoteSources } from '../noteSources'
+import { PAGE_WIDTH } from '../layout'
 import PageHeader from '../components/PageHeader'
 import PullIndicator from '../components/PullIndicator'
 import ViewTabs from '../components/ViewTabs'
@@ -189,7 +190,7 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
         <ViewTabs month={month} goalsYear={month.year} active="month" onSwitch={onOpenGoals} />
       </PageHeader>
 
-      <main ref={mainRef} className="mx-auto max-w-2xl px-4 pt-4 pb-24 lg:max-w-6xl">
+      <main ref={mainRef} className={`mx-auto ${PAGE_WIDTH} px-4 pt-4 pb-24`}>
         <PullIndicator distance={pull.distance} state={pull.state} />
 
         {loadError && (

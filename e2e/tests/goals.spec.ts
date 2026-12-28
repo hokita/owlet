@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
+import { deleteRow } from '../fixtures/rows'
 import { callGoalTool } from '../fixtures/mcp'
 
 const run = Date.now()
@@ -27,7 +28,7 @@ test('adds, edits, undoes a delete and deletes a goal on the goals tab', async (
   await page.reload()
   const row = goals.getByRole('button', { name: `Edit goal "Full marathon ${run}"` })
   await expect(row).toBeVisible()
-  await goals.getByRole('button', { name: `Delete goal "Full marathon ${run}"` }).click()
+  await deleteRow(goals.getByRole('button', { name: `Delete goal "Full marathon ${run}"` }))
   await expect(goals.getByRole('status')).toContainText('Goal deleted')
   await goals.getByRole('button', { name: 'Undo' }).click()
   await expect(row).toBeVisible()
@@ -35,7 +36,7 @@ test('adds, edits, undoes a delete and deletes a goal on the goals tab', async (
   const deleted = page.waitForResponse(
     (res) => res.request().method() === 'DELETE' && res.url().includes('/api/years/2003/goals/')
   )
-  await goals.getByRole('button', { name: `Delete goal "Full marathon ${run}"` }).click()
+  await deleteRow(goals.getByRole('button', { name: `Delete goal "Full marathon ${run}"` }))
   expect((await deleted).status()).toBe(204)
   await page.reload()
   await expect(goals.getByRole('button', { name: 'Add a 2003 goal' })).toBeVisible()
@@ -73,7 +74,7 @@ test('the goals tab opens from a month, plans next year in December, and goes ba
 
   await page.goto('/2003/goals')
   const deleted = page.waitForResponse((res) => res.request().method() === 'DELETE')
-  await goals2003.getByRole('button', { name: `Delete goal "Plan ahead ${run}"` }).click()
+  await deleteRow(goals2003.getByRole('button', { name: `Delete goal "Plan ahead ${run}"` }))
   expect((await deleted).status()).toBe(204)
 })
 
@@ -93,6 +94,6 @@ test('a goal Muse adds is marked once under the heading', async ({ page, request
   await expect(row.getByRole('img', { name: 'Added by an agent' })).toHaveCount(0)
 
   const deleted = page.waitForResponse((res) => res.request().method() === 'DELETE')
-  await goals.getByRole('button', { name: `Delete goal "Read 24 books ${run}"` }).click()
+  await deleteRow(goals.getByRole('button', { name: `Delete goal "Read 24 books ${run}"` }))
   expect((await deleted).status()).toBe(204)
 })

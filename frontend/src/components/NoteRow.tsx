@@ -3,6 +3,7 @@ import { KINDS } from '../notes'
 import type { Note } from '../notes'
 import { useSwipeToDelete } from '../useSwipeToDelete'
 import { KIND_ICONS } from './kindIcons'
+import RowDeleteButton from './RowDeleteButton'
 import SwipeDeleteLayer from './SwipeDeleteLayer'
 
 interface NoteRowProps {
@@ -69,15 +70,7 @@ export default function NoteRow({
             agent
           </span>
         )}
-        <button
-          type="button"
-          onClick={onDelete}
-          disabled={saving}
-          aria-label={`Delete "${note.text}"`}
-          className="shrink-0 cursor-pointer rounded-lg px-2 py-1 text-sm text-red-600 opacity-0 hover:bg-red-50 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus:not-sr-only [@media(hover:none)]:focus:opacity-100"
-        >
-          Delete
-        </button>
+        <RowDeleteButton label={`Delete "${note.text}"`} disabled={saving} onClick={onDelete} />
       </div>
     </li>
   )
