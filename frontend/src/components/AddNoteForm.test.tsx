@@ -1,24 +1,24 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import AddNoteForm from './AddNoteForm'
+import type { SectionAdd } from '../useSectionAdds'
 
-type FormProps = Partial<ComponentProps<typeof AddNoteForm>> & { initialText?: string }
+type FormProps = Partial<ComponentProps<typeof AddNoteForm>> & { initial?: Partial<SectionAdd> }
 
-function Harness({ initialText = '', onTextChange, ...props }: FormProps) {
-  const [text, setText] = useState(initialText)
+function Harness({ initial, onChange, ...props }: FormProps) {
+  const [add, setAdd] = useState<SectionAdd>({ text: '', kind: null, sending: false, ...initial })
   return (
     <AddNoteForm
       type="event"
-      onAdd={vi.fn().mockResolvedValue(undefined)}
-      onAdded={vi.fn()}
+      onSubmit={vi.fn().mockResolvedValue(undefined)}
       onClose={vi.fn()}
       {...props}
-      text={text}
-      onTextChange={(next) => {
-        setText(next)
-        onTextChange?.(next)
+      add={add}
+      onChange={(fields) => {
+        setAdd((current) => ({ ...current, ...fields }))
+        onChange?.(fields)
       }}
     />
   )
@@ -40,7 +40,7 @@ function type(text: string) {
 }
 
 describe('AddNoteForm', () => {
-  it('opens focused on an empty one-line note box', () => {
+  it('opens focused on a one-line note box', () => {
     render(form())
     expect(textbox()).toHaveFocus()
     expect(textbox().tagName).toBe('TEXTAREA')
@@ -51,114 +51,73 @@ describe('AddNoteForm', () => {
     expect(textbox()).toHaveClass('min-h-11', 'text-base')
   })
 
-  it("adds the trimmed text with the section's type, reports the text it sent and stays open", async () => {
-    const onAdd = vi.fn().mockResolvedValue(undefined)
-    const onAdded = vi.fn()
-    const onClose = vi.fn()
-    render(form({ type: 'learn', onAdd, onAdded, onClose }))
-    type('  Firestore  ')
-    fireEvent.click(addButton())
-
-    expect(onAdd).toHaveBeenCalledWith({ type: 'learn', text: 'Firestore' })
-    await waitFor(() => expect(onAdded).toHaveBeenCalledWith('  Firestore  '))
-    expect(textbox()).toHaveFocus()
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  it('shows the text it is given and reports every change', () => {
-    const onTextChange = vi.fn()
-    render(form({ initialText: 'half typed', onTextChange }))
+  it('shows the text and kind it is given and reports changes', () => {
+    const onChange = vi.fn()
+    render(form({ initial: { text: 'half typed', kind: 'work' }, onChange }))
     expect(textbox()).toHaveValue('half typed')
+    expect(pressedKinds()).toEqual(['Work'])
     type('half typed more')
-    expect(onTextChange).toHaveBeenLastCalledWith('half typed more')
+    expect(onChange).toHaveBeenLastCalledWith({ text: 'half typed more' })
+    fireEvent.click(kindButton('Outing'))
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'outing' })
   })
 
-  it('reports the text it sent, not text typed while sending', async () => {
-    let finishAdd: () => void = () => {}
-    const onAdd = vi.fn(() => new Promise<void>((resolve) => (finishAdd = resolve)))
-    const onAdded = vi.fn()
-    render(form({ onAdd, onAdded }))
+  it('Add note submits and keeps focus in the box', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(form({ onSubmit }))
     type('Trip')
+    addButton().focus()
     fireEvent.click(addButton())
-    type('Next thought')
-    await act(async () => finishAdd())
-    expect(onAdded).toHaveBeenCalledWith('Trip')
-    expect(textbox()).toHaveValue('Next thought')
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(textbox()).toHaveFocus())
   })
 
-  it('keeps line breaks; Return adds one and does not submit', async () => {
-    const onAdd = vi.fn().mockResolvedValue(undefined)
-    render(form({ onAdd }))
-    type('  Trip\n- day 1  ')
+  it('Return adds a line break and does not submit', () => {
+    const onSubmit = vi.fn()
+    render(form({ onSubmit }))
+    type('Trip')
     fireEvent.keyDown(textbox(), { key: 'Enter' })
-    expect(onAdd).not.toHaveBeenCalled()
-    fireEvent.click(addButton())
-    expect(onAdd).toHaveBeenCalledWith({ type: 'event', text: 'Trip\n- day 1' })
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 
-  it.each(['metaKey', 'ctrlKey'])('%s+Return adds', async (modifier) => {
-    const onAdd = vi.fn().mockResolvedValue(undefined)
-    render(form({ onAdd }))
+  it.each(['metaKey', 'ctrlKey'])('%s+Return submits', (modifier) => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(form({ onSubmit }))
     type('Trip')
     fireEvent.keyDown(textbox(), { key: 'Enter', [modifier]: true })
-    expect(onAdd).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(addButton()).toBeEnabled())
+    expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 
-  it('⌘+Return during an IME composition does not add', () => {
-    const onAdd = vi.fn()
-    render(form({ onAdd }))
+  it('⌘+Return during an IME composition does not submit', () => {
+    const onSubmit = vi.fn()
+    render(form({ onSubmit }))
     type('Trip')
     fireEvent.keyDown(textbox(), { key: 'Enter', metaKey: true, isComposing: true })
     fireEvent.keyDown(textbox(), { key: 'Enter', metaKey: true, keyCode: 229 })
-    expect(onAdd).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 
-  it('enables Add note only once there is text, and ignores blank text', () => {
-    const onAdd = vi.fn()
-    render(form({ onAdd }))
+  it('enables Add note only with text and while nothing is sending', () => {
+    const { unmount } = render(form())
     expect(addButton()).toBeDisabled()
     type('   ')
     expect(addButton()).toBeDisabled()
-    fireEvent.submit(textbox())
-    expect(onAdd).not.toHaveBeenCalled()
     type('Trip')
     expect(addButton()).toBeEnabled()
+    unmount()
+    render(form({ initial: { text: 'Trip', sending: true } }))
+    expect(addButton()).toBeDisabled()
   })
 
-  it.each([
-    ['rejects', () => Promise.reject(new Error('API error: 500'))],
-    [
-      'throws',
-      () => {
-        throw new Error('boom')
-      },
-    ],
-  ])('keeps the text and focus when adding %s', async (_, add) => {
-    const onAdded = vi.fn()
-    render(form({ onAdd: vi.fn(add), onAdded }))
-    type('Trip')
-    fireEvent.click(addButton())
-    await waitFor(() => expect(addButton()).toBeEnabled())
-    expect(textbox()).toHaveValue('Trip')
-    expect(textbox()).toHaveFocus()
-    expect(onAdded).not.toHaveBeenCalled()
-  })
-
-  it('Cancel and Escape close it', () => {
-    const onClose = vi.fn()
-    render(form({ onClose }))
-    fireEvent.keyDown(textbox(), { key: 'Escape' })
-    expect(onClose).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(onClose).toHaveBeenCalledTimes(2)
-  })
-
-  it('Escape during an IME composition does not close it', () => {
+  it('Cancel and Escape close it, but not Escape during an IME composition', () => {
     const onClose = vi.fn()
     render(form({ onClose }))
     fireEvent.keyDown(textbox(), { key: 'Escape', isComposing: true })
     expect(onClose).not.toHaveBeenCalled()
+    fireEvent.keyDown(textbox(), { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 
   describe('character counter', () => {
@@ -198,33 +157,6 @@ describe('AddNoteForm', () => {
       fireEvent.click(kindButton('Outing'))
       fireEvent.click(kindButton('Work'))
       expect(pressedKinds()).toEqual(['Work'])
-    })
-
-    it('sends the kind and resets it after a successful add', async () => {
-      const onAdd = vi.fn().mockResolvedValue(undefined)
-      render(form({ onAdd }))
-      fireEvent.click(kindButton('Dev'))
-      type('Ship')
-      fireEvent.click(addButton())
-      expect(onAdd).toHaveBeenCalledWith({ type: 'event', text: 'Ship', kind: 'dev' })
-      await waitFor(() => expect(pressedKinds()).toEqual([]))
-    })
-
-    it('sends no kind key without a kind', () => {
-      const onAdd = vi.fn().mockResolvedValue(undefined)
-      render(form({ onAdd }))
-      type('x')
-      fireEvent.click(addButton())
-      expect(onAdd.mock.calls[0][0]).toEqual({ type: 'event', text: 'x' })
-    })
-
-    it('keeps the kind when adding fails', async () => {
-      render(form({ onAdd: vi.fn().mockRejectedValue(new Error('offline')) }))
-      fireEvent.click(kindButton('Outing'))
-      type('x')
-      fireEvent.click(addButton())
-      await waitFor(() => expect(addButton()).toBeEnabled())
-      expect(pressedKinds()).toEqual(['Outing'])
     })
   })
 })

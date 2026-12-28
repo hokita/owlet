@@ -21,6 +21,7 @@ import { useKeyboardInset } from '../useKeyboardInset'
 import { usePullToRefresh } from '../usePullToRefresh'
 import { useRefreshOnReturn } from '../useRefreshOnReturn'
 import { useManualRefresh } from '../useManualRefresh'
+import { useSectionAdds } from '../useSectionAdds'
 
 const NOTICE_MS = 5000
 
@@ -47,7 +48,7 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
   const { notes, loaded, loadError, refreshError, error, pendingDelete, savingIds } =
     useSyncExternalStore(store.subscribe, store.getState)
   const [open, setOpen] = useState<OpenForm>(null)
-  const [drafts, setDrafts] = useState<Record<NoteType, string>>({ event: '', learn: '', next: '' })
+  const sectionAdds = useSectionAdds(store.add)
   const returnFocusTo = useRef<string | null>(null)
   const addButtons = useRef<Partial<Record<NoteType, HTMLButtonElement | null>>>({})
   const [notice, setNotice] = useState<string | null>(null)
@@ -92,16 +93,8 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
     noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS)
   }
 
-  function setDraft(type: NoteType, text: string) {
-    setDrafts((current) => ({ ...current, [type]: text }))
-  }
-
-  function clearDraftIfUnchanged(type: NoteType, submittedText: string) {
-    setDrafts((current) => (current[type] === submittedText ? { ...current, [type]: '' } : current))
-  }
-
   function closeAdd(type: NoteType) {
-    setDraft(type, '')
+    sectionAdds.clear(type)
     setOpen(null)
   }
 
@@ -235,10 +228,9 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
                   open?.kind === 'add' && open.type === type ? (
                     <AddNoteForm
                       type={type}
-                      text={drafts[type]}
-                      onTextChange={(text) => setDraft(type, text)}
-                      onAdd={store.add}
-                      onAdded={(submittedText) => clearDraftIfUnchanged(type, submittedText)}
+                      add={sectionAdds.adds[type]}
+                      onChange={(fields) => sectionAdds.update(type, fields)}
+                      onSubmit={() => sectionAdds.submit(type)}
                       onClose={() => closeAdd(type)}
                     />
                   ) : null

@@ -318,6 +318,32 @@ describe('MonthPage', () => {
     expect(within(section('Events')).getByRole('textbox', { name: 'New note' })).toHaveValue('')
   })
 
+  it("a reopened add row can't send the note that is still sending", async () => {
+    await renderLoaded()
+    mockApi.addNote.mockReturnValue(new Promise(() => {}))
+    addNote('Zoo')
+    openAdd('Learned')
+    openAdd('Events')
+    expect(within(section('Events')).getByRole('textbox', { name: 'New note' })).toHaveValue('Zoo')
+    expect(within(section('Events')).getByRole('button', { name: 'Add note' })).toBeDisabled()
+    fireEvent.submit(within(section('Events')).getByRole('textbox', { name: 'New note' }))
+    expect(mockApi.addNote).toHaveBeenCalledTimes(1)
+  })
+
+  it('a reopened add row keeps the picked kind until Cancel', async () => {
+    await renderLoaded()
+    const pressed = (name: string) => screen.getByRole('button', { name })
+    openAdd('Events')
+    fireEvent.click(pressed('Outing'))
+    openAdd('Learned')
+    openAdd('Events')
+    expect(pressed('Outing')).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    openAdd('Events')
+    expect(pressed('Outing')).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('Cancel closes the add row and drops its draft', async () => {
     await renderLoaded()
     openAdd('Events')
