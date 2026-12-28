@@ -876,6 +876,23 @@ describe('MonthPage', () => {
       expect(screen.getByText('Trip (Muse)')).toBeInTheDocument()
     })
 
+    it('a refresh that moves the note being edited keeps the unsaved edits', async () => {
+      await renderLoaded([{ ...trip, kind: 'party' }, firestore, run])
+      openEdit('Trip')
+      setText('Trip draft')
+      fireEvent.click(screen.getByRole('button', { name: 'Work' }))
+      setMonth('2026-12')
+      const review = deferReview()
+      pull(200)
+      await review.resolve([{ ...trip, type: 'learn' }, firestore, run])
+
+      expect(within(section('Learned')).getByRole('textbox', { name: 'Edit note' })).toHaveValue(
+        'Trip draft'
+      )
+      expect(screen.getByRole('button', { name: 'Work' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByLabelText('Month')).toHaveValue('2026-12')
+    })
+
     it('the agent badge stays after an edit', async () => {
       await renderLoaded([trip, muse])
       const update = deferUpdate()

@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import EditNoteForm from './EditNoteForm'
+import { editDraftFor } from '../editDraft'
 import type { Note } from '../notes'
 
 const NOV_2026 = { year: 2026, month: 11 }
@@ -14,10 +16,23 @@ const trip: Note = {
 }
 const dinner: Note = { ...trip, id: 'n2', type: 'event', text: 'Dinner', kind: 'family' }
 
-function form(props: Partial<ComponentProps<typeof EditNoteForm>> = {}) {
+type FormProps = Partial<ComponentProps<typeof EditNoteForm>> & { note?: Note }
+
+function Harness({ note = trip, ...props }: FormProps) {
+  const [draft, setDraft] = useState(() => editDraftFor(note, NOV_2026))
   return (
-    <EditNoteForm note={trip} month={NOV_2026} onSave={vi.fn()} onCancel={vi.fn()} {...props} />
+    <EditNoteForm
+      onSave={vi.fn()}
+      onCancel={vi.fn()}
+      {...props}
+      draft={draft}
+      onDraftChange={setDraft}
+    />
   )
+}
+
+function form(props: FormProps = {}) {
+  return <Harness {...props} />
 }
 
 const textbox = () => screen.getByRole('textbox', { name: 'Edit note' })

@@ -7,6 +7,8 @@ import type { YearMonth } from '../month'
 import type { Note, NoteKind, NoteType } from '../notes'
 import AddNoteForm from '../components/AddNoteForm'
 import EditNoteForm from '../components/EditNoteForm'
+import { editDraftFor } from '../editDraft'
+import type { EditDraft } from '../editDraft'
 import NoteRow from '../components/NoteRow'
 import NoteSection from '../components/NoteSection'
 import ListSkeleton from '../components/ListSkeleton'
@@ -30,7 +32,8 @@ const SECTIONS: { type: NoteType; title: string; addLabel: string }[] = [
   { type: 'next', title: 'Next steps', addLabel: 'Add next step' },
 ]
 
-type OpenForm = { kind: 'add'; type: NoteType } | { kind: 'edit'; note: Note } | null
+type OpenForm =
+  { kind: 'add'; type: NoteType } | { kind: 'edit'; note: Note; draft: EditDraft } | null
 
 interface MonthPageProps {
   month: YearMonth
@@ -155,8 +158,8 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
       return (
         <li key={note.id} className="border-b border-gray-100 bg-blue-50 px-4 py-2">
           <EditNoteForm
-            note={editing}
-            month={month}
+            draft={open.draft}
+            onDraftChange={(draft) => setOpen({ kind: 'edit', note: editing, draft })}
             onSave={(input) => handleSave(editing, input)}
             onCancel={() => closeEditor(editing)}
           />
@@ -168,7 +171,7 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
         key={note.id}
         note={note}
         onDelete={() => handleDelete(note)}
-        onEdit={() => setOpen({ kind: 'edit', note })}
+        onEdit={() => setOpen({ kind: 'edit', note, draft: editDraftFor(note, month) })}
         saving={savingIds.has(note.id)}
         editButtonRef={(button) => focusReturnedRow(note.id, button)}
       />
