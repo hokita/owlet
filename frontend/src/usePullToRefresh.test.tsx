@@ -16,6 +16,11 @@ function Harness({ onRefresh, enabled = true, refreshing = false }: HarnessProps
     <main ref={ref} data-testid="area">
       <span data-testid="state">{state}</span>
       <span data-testid="distance">{distance}</span>
+      <textarea aria-label="Draft" />
+      <input aria-label="Month" />
+      <div data-testid="scroller">
+        <p data-testid="scrolled-text">long text</p>
+      </div>
     </main>
   )
 }
@@ -37,6 +42,34 @@ function setScrollY(value: number) {
 afterEach(() => setScrollY(0))
 
 describe('usePullToRefresh', () => {
+  it.each(['Draft', 'Month'])("doesn't pull or block scrolling inside the %s box", (name) => {
+    const { onRefresh } = setup()
+    const box = screen.getByRole('textbox', { name })
+    fireEvent.touchStart(box, at(100, 100))
+    expect(fireEvent.touchMove(box, at(100, 260))).toBe(true)
+    fireEvent.touchEnd(box)
+    expect(state()).toBe('idle')
+    expect(onRefresh).not.toHaveBeenCalled()
+  })
+
+  it("doesn't pull inside an area that can still scroll up", () => {
+    const { onRefresh } = setup()
+    Object.defineProperty(screen.getByTestId('scroller'), 'scrollTop', { value: 40 })
+    const text = screen.getByTestId('scrolled-text')
+    fireEvent.touchStart(text, at(100, 100))
+    expect(fireEvent.touchMove(text, at(100, 260))).toBe(true)
+    fireEvent.touchEnd(text)
+    expect(onRefresh).not.toHaveBeenCalled()
+  })
+
+  it('pulls inside an area already scrolled to its top', () => {
+    setup()
+    const text = screen.getByTestId('scrolled-text')
+    fireEvent.touchStart(text, at(100, 100))
+    fireEvent.touchMove(text, at(100, 200))
+    expect(state()).toBe('pulling')
+  })
+
   it('follows the finger at half speed', () => {
     const { area } = setup()
     fireEvent.touchStart(area, at(100, 100))

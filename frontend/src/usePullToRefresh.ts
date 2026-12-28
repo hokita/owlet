@@ -10,6 +10,14 @@ interface Options {
   refreshing: boolean
 }
 
+function startsInsideOwnScroll(target: EventTarget | null, area: HTMLElement): boolean {
+  for (let node = target instanceof Element ? target : null; node && node !== area;) {
+    if (node.matches('textarea, input, [contenteditable]') || node.scrollTop > 0) return true
+    node = node.parentElement
+  }
+  return false
+}
+
 export function usePullToRefresh(
   ref: RefObject<HTMLElement>,
   options: Options
@@ -26,6 +34,7 @@ export function usePullToRefresh(
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    const area: HTMLElement = el
 
     function reset() {
       start.current = null
@@ -39,6 +48,7 @@ export function usePullToRefresh(
       if (!latest.current.enabled || latest.current.refreshing) return
       if (e.touches.length !== 1) return
       if (window.scrollY > 0) return
+      if (startsInsideOwnScroll(e.target, area)) return
       start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
     }
 
