@@ -1,15 +1,9 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
+import { addNote } from '../fixtures/notes'
 import { addNoteOverMcp, callMcpTool, parseToolText } from '../fixtures/mcp'
 
 const run = Date.now()
-
-async function addEvent(page: Page, text: string) {
-  await page.getByRole('button', { name: 'event', exact: true }).click()
-  await page.getByRole('textbox', { name: 'New note' }).fill(text)
-  await page.getByRole('button', { name: 'Add note' }).click()
-  await expect(page.getByText(text)).toBeVisible()
-}
 
 async function holdNextPatch(page: Page): Promise<() => Promise<void>> {
   let held: Route | null = null
@@ -31,7 +25,7 @@ test('a note moved while you go to its new month shows there and stays out of th
   await page.goto('/2004/3')
   await expect(page.getByRole('heading', { name: 'March 2004' })).toBeVisible()
   const text = `race move ${run}`
-  await addEvent(page, text)
+  await addNote(page, 'event', text)
 
   const release = await holdNextPatch(page)
   await page.getByRole('button', { name: `Edit "${text}"` }).click()
@@ -61,7 +55,7 @@ test("a note can't be deleted while its save is in flight", async ({ page }) => 
   await page.goto('/2004/5')
   await expect(page.getByRole('heading', { name: 'May 2004' })).toBeVisible()
   const text = `race save ${run}`
-  await addEvent(page, text)
+  await addNote(page, 'event', text)
 
   const release = await holdNextPatch(page)
   await page.getByRole('button', { name: `Edit "${text}"` }).click()

@@ -1,9 +1,8 @@
 import { act } from '@testing-library/react'
 
 let installed: FakeResizeObserver[] | null = null
-let formHeight = 0
 
-class FakeResizeObserver {
+class FakeResizeObserver implements ResizeObserver {
   readonly targets = new Set<Element>()
   private readonly callback: ResizeObserverCallback
 
@@ -26,30 +25,26 @@ class FakeResizeObserver {
 
   fire() {
     if (this.targets.size === 0) return
-    const entries = [...this.targets].map((target) => ({ target }) as ResizeObserverEntry)
-    this.callback(entries, this as unknown as ResizeObserver)
+    const entries: ResizeObserverEntry[] = [...this.targets].map((target) => ({
+      target,
+      contentRect: target.getBoundingClientRect(),
+      borderBoxSize: [],
+      contentBoxSize: [],
+      devicePixelContentBoxSize: [],
+    }))
+    this.callback(entries, this)
   }
 }
 
 export function installFakeResizeObserver() {
   installed = []
-  formHeight = 0
-  globalThis.ResizeObserver = FakeResizeObserver as unknown as typeof ResizeObserver
-  Object.defineProperty(HTMLFormElement.prototype, 'offsetHeight', {
-    configurable: true,
-    get: () => formHeight,
-  })
+  globalThis.ResizeObserver = FakeResizeObserver
 }
 
 export function uninstallFakeResizeObserver() {
   if (!installed) return
   installed = null
   delete (globalThis as { ResizeObserver?: unknown }).ResizeObserver
-  delete (HTMLFormElement.prototype as { offsetHeight?: unknown }).offsetHeight
-}
-
-export function setFormHeight(height: number) {
-  formHeight = height
 }
 
 export function observedElements(): Element[] {

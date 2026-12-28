@@ -9,11 +9,11 @@ interface NoteRowProps {
   note: Note
   onDelete: () => void
   onEdit: () => void
-  editing: boolean
   saving: boolean
+  editButtonRef?: (button: HTMLButtonElement | null) => void
 }
 
-export default function NoteRow({ note, onDelete, onEdit, editing, saving }: NoteRowProps) {
+export default function NoteRow({ note, onDelete, onEdit, saving, editButtonRef }: NoteRowProps) {
   const swipe = useSwipeToDelete(onDelete, !saving)
   const offset = swipe.offset
   const kind = note.type === 'event' && note.kind ? note.kind : null
@@ -26,20 +26,16 @@ export default function NoteRow({ note, onDelete, onEdit, editing, saving }: Not
   }
 
   return (
-    <li
-      aria-current={editing ? 'true' : undefined}
-      className="group relative overflow-hidden border-b border-gray-100 last:border-b-0"
-    >
+    <li className="group relative overflow-hidden border-b border-gray-100 last:border-b-0">
       <SwipeDeleteLayer offset={offset} />
       <div
         data-testid="note-row-content"
         {...swipe.handlers}
         style={{ transform: `translateX(${offset}px)` }}
-        className={`relative flex min-h-11 items-start gap-2 px-4 py-2 touch-pan-y ${
-          editing ? 'bg-blue-50' : 'bg-white'
-        } ${offset === 0 ? 'transition-transform duration-200 motion-reduce:transition-none' : ''}`}
+        className={`relative flex min-h-11 items-start gap-2 bg-white px-4 py-2 touch-pan-y ${offset === 0 ? 'transition-transform duration-200 motion-reduce:transition-none' : ''}`}
       >
         <button
+          ref={editButtonRef}
           type="button"
           onClick={handleEditClick}
           disabled={saving}

@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { CSSProperties } from 'react'
 import { signOut } from 'firebase/auth'
 import { auth } from '../firebase'
 import type { NoteUpdate } from '../api'
 import { formatMonth, formatShortMonth, shiftMonth } from '../month'
 import type { YearMonth } from '../month'
 import type { Note, NoteKind, NoteType } from '../notes'
-import Composer from '../components/Composer'
+import AddNoteForm from '../components/AddNoteForm'
+import EditNoteForm from '../components/EditNoteForm'
+import { editDraftFor } from '../editDraft'
+import type { EditDraft } from '../editDraft'
 import NoteRow from '../components/NoteRow'
+import NoteSection from '../components/NoteSection'
 import ListSkeleton from '../components/ListSkeleton'
 import PageHeader from '../components/PageHeader'
 import PullIndicator from '../components/PullIndicator'
@@ -18,18 +21,20 @@ import { useKeyboardInset } from '../useKeyboardInset'
 import { usePullToRefresh } from '../usePullToRefresh'
 import { useRefreshOnReturn } from '../useRefreshOnReturn'
 import { useManualRefresh } from '../useManualRefresh'
+import { useSectionAdds } from '../useSectionAdds'
 
 const NOTICE_MS = 5000
 
 const AUTO_REFRESH_MIN_MS = 30_000
 
-const DEFAULT_COMPOSER_HEIGHT = 112
-
-const SECTIONS: { type: NoteType; title: string }[] = [
-  { type: 'event', title: 'Events' },
-  { type: 'learn', title: 'Learned' },
-  { type: 'next', title: 'Next steps' },
+const SECTIONS: { type: NoteType; title: string; addLabel: string }[] = [
+  { type: 'event', title: 'Events', addLabel: 'Add event' },
+  { type: 'learn', title: 'Learned', addLabel: 'Add learning' },
+  { type: 'next', title: 'Next steps', addLabel: 'Add next step' },
 ]
+
+type OpenForm =
+  { kind: 'add'; type: NoteType } | { kind: 'edit'; note: Note; draft: EditDraft } | null
 
 interface MonthPageProps {
   month: YearMonth
@@ -42,11 +47,13 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
   const [store] = useState(() => noteStores.get(month))
   const { notes, loaded, loadError, refreshError, error, pendingDelete, savingIds } =
     useSyncExternalStore(store.subscribe, store.getState)
-  const [editing, setEditing] = useState<Note | null>(null)
+  const [open, setOpen] = useState<OpenForm>(null)
+  const sectionAdds = useSectionAdds(store.add)
+  const returnFocusTo = useRef<string | null>(null)
+  const addButtons = useRef<Partial<Record<NoteType, HTMLButtonElement | null>>>({})
   const [notice, setNotice] = useState<string | null>(null)
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keyboardInset = useKeyboardInset()
-  const [composerHeight, setComposerHeight] = useState(DEFAULT_COMPOSER_HEIGHT)
   const lastLoadStartedAt = useRef(0)
   const mounted = useRef(true)
   const mainRef = useRef<HTMLElement>(null)
@@ -86,21 +93,38 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
     noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS)
   }
 
-  function handleSave(input: {
-    type: NoteType
-    text: string
-    kind: NoteKind | null
-    month: YearMonth
-  }) {
-    if (!editing) return
+  function closeAdd(type: NoteType) {
+    sectionAdds.clear(type)
+    setOpen(null)
+  }
+
+  function closeEditor(note: Note) {
+    returnFocusTo.current = note.id
+    setOpen(null)
+  }
+
+  function focusReturnedRow(noteId: string, button: HTMLButtonElement | null) {
+    if (!button || returnFocusTo.current !== noteId) return
+    returnFocusTo.current = null
+    button.focus()
+  }
+
+  function handleSave(
+    editing: Note,
+    input: { type: NoteType; text: string; kind: NoteKind | null; month: YearMonth }
+  ) {
     const moving = input.month.year !== month.year || input.month.month !== month.month
     const update: NoteUpdate = {}
     if (input.type !== editing.type) update.type = input.type
     if (input.text !== editing.text) update.text = input.text
     if (input.kind !== (editing.kind ?? null)) update.kind = input.kind
     if (moving) update.moveTo = input.month
-    setEditing(null)
-    if (Object.keys(update).length === 0) return
+    if (Object.keys(update).length === 0) {
+      closeEditor(editing)
+      return
+    }
+    addButtons.current[moving ? editing.type : input.type]?.focus()
+    setOpen(null)
 
     void store.save(editing, update).then((result) => {
       if (result === 'moved' && mounted.current) {
@@ -111,7 +135,6 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
 
   function handleDelete(note: Note) {
     if (savingIds.has(note.id)) return
-    if (editing?.id === note.id) setEditing(null)
     store.remove(note)
     if (noticeTimer.current) clearTimeout(noticeTimer.current)
     setNotice(null)
@@ -120,6 +143,32 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
   async function handleSignOut() {
     await Promise.all([noteStores.flushAll(), goalStores.flushAll()])
     await signOut(auth)
+  }
+
+  function renderRow(note: Note) {
+    if (open?.kind === 'edit' && open.note.id === note.id) {
+      const editing = open.note
+      return (
+        <li key={note.id} className="border-b border-gray-100 bg-blue-50 px-4 py-2">
+          <EditNoteForm
+            draft={open.draft}
+            onDraftChange={(draft) => setOpen({ kind: 'edit', note: editing, draft })}
+            onSave={(input) => handleSave(editing, input)}
+            onCancel={() => closeEditor(editing)}
+          />
+        </li>
+      )
+    }
+    return (
+      <NoteRow
+        key={note.id}
+        note={note}
+        onDelete={() => handleDelete(note)}
+        onEdit={() => setOpen({ kind: 'edit', note, draft: editDraftFor(note, month) })}
+        saving={savingIds.has(note.id)}
+        editButtonRef={(button) => focusReturnedRow(note.id, button)}
+      />
+    )
   }
 
   return (
@@ -134,11 +183,7 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
         <ViewTabs month={month} goalsYear={month.year} active="month" onSwitch={onOpenGoals} />
       </PageHeader>
 
-      <main
-        ref={mainRef}
-        className="mx-auto max-w-2xl px-4 pt-4"
-        style={{ paddingBottom: `calc(${composerHeight}px + 4rem)` }}
-      >
+      <main ref={mainRef} className="mx-auto max-w-2xl px-4 pt-4 pb-24">
         <PullIndicator distance={pull.distance} state={pull.state} />
 
         {loadError && (
@@ -171,32 +216,29 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
 
         {!loaded
           ? !loadError && <ListSkeleton label="Loading notes" lists={SECTIONS.length} headings />
-          : SECTIONS.map(({ type, title }) => {
-              const items = notes.filter((n) => n.type === type)
-              return (
-                <section key={type} aria-labelledby={`section-${type}`} className="mb-6">
-                  <h2 id={`section-${type}`} className="mb-2 text-sm font-semibold text-gray-700">
-                    {title}
-                  </h2>
-                  {items.length === 0 ? (
-                    <p className="text-sm text-gray-500">Nothing yet. Add one below.</p>
-                  ) : (
-                    <ul className="m-0 list-none overflow-hidden rounded-lg bg-white p-0 shadow-sm">
-                      {items.map((note) => (
-                        <NoteRow
-                          key={note.id}
-                          note={note}
-                          onDelete={() => handleDelete(note)}
-                          onEdit={() => setEditing((cur) => (cur?.id === note.id ? cur : note))}
-                          editing={editing?.id === note.id}
-                          saving={savingIds.has(note.id)}
-                        />
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              )
-            })}
+          : SECTIONS.map(({ type, title, addLabel }) => (
+              <NoteSection
+                key={type}
+                type={type}
+                title={title}
+                addLabel={addLabel}
+                onStartAdding={() => setOpen({ kind: 'add', type })}
+                addButtonRef={(button) => (addButtons.current[type] = button)}
+                addForm={
+                  open?.kind === 'add' && open.type === type ? (
+                    <AddNoteForm
+                      type={type}
+                      add={sectionAdds.adds[type]}
+                      onChange={(fields) => sectionAdds.update(type, fields)}
+                      onSubmit={() => sectionAdds.submit(type)}
+                      onClose={() => closeAdd(type)}
+                    />
+                  ) : null
+                }
+              >
+                {notes.filter((n) => n.type === type).map(renderRow)}
+              </NoteSection>
+            ))}
 
         <div className="flex justify-end">
           <button
@@ -212,13 +254,8 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
       {(pendingDelete || notice) && (
         <div
           role="status"
-          style={
-            {
-              '--composer-height': `${composerHeight}px`,
-              '--keyboard-inset': `${keyboardInset}px`,
-            } as CSSProperties
-          }
-          className="fixed inset-x-0 bottom-[calc(var(--composer-height)+0.5rem+var(--keyboard-inset))] z-20 flex justify-center px-4"
+          style={{ bottom: keyboardInset }}
+          className="fixed inset-x-0 z-20 flex justify-center px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
         >
           {pendingDelete ? (
             <div className="flex items-center gap-4 rounded-full bg-gray-900 py-1 pr-1 pl-5 text-sm text-white shadow-lg">
@@ -238,15 +275,6 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
           )}
         </div>
       )}
-
-      <Composer
-        onAdd={store.add}
-        editing={editing}
-        month={month}
-        onSave={handleSave}
-        onCancel={() => setEditing(null)}
-        onHeightChange={setComposerHeight}
-      />
     </div>
   )
 }

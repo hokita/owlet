@@ -124,40 +124,41 @@ Branch `feat/redesign-icons`. This PR also adds this plan.
 
 ## Step 3 (PR 3): Section add rows replace the fixed Composer
 
-**Main risk:** month, kinds, edit, multiline, races and reduced-motion specs all drive the Composer. Mitigation: split the existing Composer into a form that sits in a section, keeping its logic and tests, instead of writing a new one.
+Branch `feat/redesign-section-add-rows`. As built; deviations from the first draft of this step are in the table.
 
-### Task 3.1: NoteForm, the inline editor
+**Main risk:** month, kinds, edit, multiline, races and reduced-motion specs all drove the Composer. They now share `addNote(page, type, text, kind?)` and `openAddRow(page, type)` in `e2e/fixtures/notes.ts`.
+
+### Task 3.1: The add and edit forms
 
 **Files:**
 
-- Create: `frontend/src/components/NoteForm.tsx` (out of `Composer.tsx`)
-- Create: `frontend/src/components/NoteForm.test.tsx` (moved from `Composer.test.tsx`)
-- Delete: `frontend/src/components/Composer.tsx`, `frontend/src/components/Composer.test.tsx`
-
-**Interfaces:**
-
-- Produces: `NoteForm` takes props `mode: { kind: 'add'; type: NoteType } | { kind: 'edit'; note: Note; month: YearMonth }`, `onAdd(input: { type: NoteType; text: string; kind?: NoteKind }): Promise<void>`, `onSave(input: { type: NoteType; text: string; kind: NoteKind | null; month: YearMonth }): void` and `onClose(): void`.
-- Add mode: the section fixes the type, so there are no type chips. Kind chips (icon plus label) show only for `event`. Buttons: Cancel (secondary) and `Add note` (primary, disabled while empty or sending). The form stays open after a successful add, keeping focus, so several notes can go in a row; Cancel or Escape closes it.
-- Edit mode: type chips stay (a note can change section), with the kind chips and the month input in the editor's top row (#54). Buttons: Cancel and Save.
-- Kept from Composer: 500-char limit with counter from 400, Cmd/Ctrl+Enter submits, IME-safe Enter, `useAutoGrow`, draft kept if a newer edit happened during send.
-- Dropped: `owlet.lastNoteType` (the section sets the type), fixed positioning, `onHeightChange`, and `DEFAULT_COMPOSER_HEIGHT` / `--composer-height` in MonthPage.
+- Create: `components/NoteTextField.tsx` (textarea, 500 limit, counter from 400, Cmd/Ctrl+Enter submits the form, IME-safe, `useAutoGrow`, focus on mount), `components/ChipGroup.tsx` (pressed-chip group), `components/KindPicker.tsx` (the six kinds, icon plus label, toggles off)
+- Create: `components/AddNoteForm.tsx` + test: props `type`, `initialText`, `onDraftChange(text)`, `onAdd(input): Promise<void>`, `onClose()`. No type chips; kind chips for `event` only; Cancel and primary `Add note`. Stays open and focused after an add; keeps text typed during a send; keeps text and kind on failure; Escape or Cancel closes.
+- Create: `components/EditNoteForm.tsx` + test: props `note`, `month`, `onSave(input)`, `onCancel()`. Type chips, kind chips, month input, Cancel and primary Save.
+- Delete: `components/Composer.tsx`, `components/Composer.test.tsx`; the form-height part of `testing/fakeResizeObserver.ts`.
 
 ### Task 3.2: Sections own the form
 
 **Files:**
 
-- Create: `frontend/src/components/NoteSection.tsx` (heading, list, add row; replaces the `SECTIONS.map` body at `MonthPage.tsx:226-253`)
-- Modify: `frontend/src/pages/MonthPage.tsx`: one `open` state, `{ kind: 'add'; type } | { kind: 'edit'; noteId } | null`, so only one form is open (keeps #57's one primary)
-- Modify: `frontend/src/components/NoteRow.tsx`: while editing, the row renders `NoteForm` in place of its content
-- Tests: `MonthPage.test.tsx`, `NoteRow.test.tsx`; e2e `month`, `kinds`, `edit`, `multiline`, `races`, `reduced-motion` get a helper `addNote(page, section, text, kind?)` in `e2e/fixtures/notes.ts`
+- Create: `components/NoteSection.tsx` (heading, card, rows, last row is the add button or the open `AddNoteForm`), `components/AddRowButton.tsx` (Plus icon, blue; also used by `GoalsPanel`)
+- Modify: `pages/MonthPage.tsx`: `open: { kind: 'add'; type } | { kind: 'edit'; note } | null`; per-section drafts; the editing note's `li` renders `EditNoteForm` in place of `NoteRow`
+- Modify: `components/NoteRow.tsx`: `editing` prop and `aria-current` removed; optional `editButtonRef`
 
 **Decisions:**
 
-- Add row copy: `Add event`, `Add learning`, `Add next step`, with a lucide `Plus` icon, in blue, at the end of each section's card.
-- An empty section shows only its add row inside the card. "Nothing yet. Add one below." goes away, because the add row says what to do.
-- The Undo and notice toasts sit at the bottom of the screen above the safe area, and `useKeyboardInset` keeps them above the phone keyboard.
+- Add row copy: `Add event`, `Add learning`, `Add next step`. An empty section shows only its add row; "Nothing yet. Add one below." is gone. No add rows while loading or after a failed load.
+- One form open at a time (#57's one primary). Switching forms keeps each section's draft; Cancel drops it.
+- Focus: Cancel, Escape, or a save with no change returns focus to the note's Edit button. A save moves focus to the add row of the section the note lands in (the source section for a move to another month), because the note's own buttons are disabled until the save returns.
+- The toast sits at the bottom above the safe area and lifts by `useKeyboardInset`. `--composer-height`, `onHeightChange`, `DEFAULT_COMPOSER_HEIGHT`, `owlet.lastNoteType` and the `as CSSProperties` cast are gone.
 
-- [ ] Failing tests first for each Review Focus item 1–4, then implement, then run the full e2e suite, then commit.
+| First draft of this step                 | Built                                                                               | Why                                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| One `NoteForm` with an add/edit `mode`   | `AddNoteForm` and `EditNoteForm` sharing `NoteTextField`, `KindPicker`, `ChipGroup` | Each form takes only the props it uses; no mode branches                      |
+| `open` holds `noteId`                    | `open` holds the note as opened                                                     | A save after a refresh sends only the fields the user changed (existing test) |
+| `NoteRow` renders the form while editing | `MonthPage` renders `EditNoteForm` in the row's place                               | `NoteRow` stays about swipe, delete and edit; the editor row has no Delete    |
+| "Editing" label in the form              | None                                                                                | The editor sits in the row it edits, on a blue-50 background                  |
+| Not specified                            | Focus return after closing the editor                                               | Review Focus 3                                                                |
 
 ---
 

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
+import { addNote, noteSection, saveEdit } from '../fixtures/notes'
 import { addNoteOverMcp, callMcpTool, parseToolText } from '../fixtures/mcp'
 
 const run = Date.now()
@@ -9,17 +10,14 @@ test("edits a note's text and type in the app", async ({ page }) => {
   await page.goto('/2001/8')
   await expect(page.getByRole('heading', { name: 'August 2001' })).toBeVisible()
 
-  const input = page.getByRole('textbox', { name: 'New note' })
-  await page.getByRole('button', { name: 'event', exact: true }).click()
-  await input.fill(`edit ${run}`)
-  await page.getByRole('button', { name: 'Add note' }).click()
-  await expect(page.getByText(`edit ${run}`)).toBeVisible()
+  await addNote(page, 'event', `edit ${run}`)
 
   await page.getByRole('button', { name: `Edit "edit ${run}"` }).click()
-  const editor = page.getByRole('textbox', { name: 'Edit note' })
+  const editor = noteSection(page, 'event').getByRole('textbox', { name: 'Edit note' })
+  await expect(editor).toBeFocused()
   await editor.fill(`edited ${run}`)
   await page.getByRole('button', { name: 'learn', exact: true }).click()
-  await page.getByRole('button', { name: 'Save' }).click()
+  await saveEdit(page)
   await expect(page.getByRole('region', { name: 'Learned' })).toContainText(`edited ${run}`)
 
   await page.reload()
@@ -32,11 +30,7 @@ test('moves a note to another month', async ({ page }) => {
   await page.goto('/2001/10')
   await expect(page.getByRole('heading', { name: 'October 2001' })).toBeVisible()
 
-  const input = page.getByRole('textbox', { name: 'New note' })
-  await page.getByRole('button', { name: 'event', exact: true }).click()
-  await input.fill(`move ${run}`)
-  await page.getByRole('button', { name: 'Add note' }).click()
-  await expect(page.getByText(`move ${run}`)).toBeVisible()
+  await addNote(page, 'event', `move ${run}`)
 
   await page.getByRole('button', { name: `Edit "move ${run}"` }).click()
   await page.getByLabel('Month', { exact: true }).fill('2001-11')

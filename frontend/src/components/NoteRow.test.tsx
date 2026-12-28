@@ -22,16 +22,7 @@ function swipe(el: HTMLElement, from: number, to: number, y = 0) {
 function renderRow(props: Partial<ComponentProps<typeof NoteRow>> = {}) {
   const onDelete = vi.fn()
   const onEdit = vi.fn()
-  render(
-    <NoteRow
-      note={note}
-      onDelete={onDelete}
-      onEdit={onEdit}
-      editing={false}
-      saving={false}
-      {...props}
-    />
-  )
+  render(<NoteRow note={note} onDelete={onDelete} onEdit={onEdit} saving={false} {...props} />)
   return { onDelete, onEdit }
 }
 
@@ -167,11 +158,6 @@ describe('NoteRow', () => {
     fireEvent.touchEnd(content, { changedTouches: [{ clientX: 200, clientY: 0 }] })
     fireEvent.click(screen.getByRole('button', { name: 'Edit "Trip"' }))
     expect(onEdit).toHaveBeenCalledTimes(1)
-  })
-
-  it('highlights the note being edited', () => {
-    renderRow({ editing: true })
-    expect(screen.getByRole('listitem')).toHaveAttribute('aria-current', 'true')
   })
 
   it("can't be edited while its save is in flight", () => {
