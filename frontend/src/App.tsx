@@ -2,7 +2,14 @@ import { useEffect, useState } from 'react'
 import { onAuthStateChanged } from 'firebase/auth'
 import type { User } from 'firebase/auth'
 import { auth } from './firebase'
-import { currentMonth, goalsPath, monthPath, parseGoalsPath, parseMonthPath, sameMonth } from './month'
+import {
+  currentMonth,
+  goalsPath,
+  monthPath,
+  parseGoalsPath,
+  parseMonthPath,
+  sameMonth,
+} from './month'
 import type { YearMonth } from './month'
 import LoginPage from './pages/LoginPage'
 import MonthPage from './pages/MonthPage'

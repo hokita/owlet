@@ -1,19 +1,31 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import AddNoteForm from './AddNoteForm'
 
-function form(props: Partial<ComponentProps<typeof AddNoteForm>> = {}) {
+type FormProps = Partial<ComponentProps<typeof AddNoteForm>> & { initialText?: string }
+
+function Harness({ initialText = '', onTextChange, ...props }: FormProps) {
+  const [text, setText] = useState(initialText)
   return (
     <AddNoteForm
       type="event"
-      initialText=""
-      onDraftChange={vi.fn()}
       onAdd={vi.fn().mockResolvedValue(undefined)}
+      onAdded={vi.fn()}
       onClose={vi.fn()}
       {...props}
+      text={text}
+      onTextChange={(next) => {
+        setText(next)
+        onTextChange?.(next)
+      }}
     />
   )
+}
+
+function form(props: FormProps = {}) {
+  return <Harness {...props} />
 }
 
 const textbox = () => screen.getByRole('textbox', { name: 'New note' })
@@ -39,43 +51,38 @@ describe('AddNoteForm', () => {
     expect(textbox()).toHaveClass('min-h-11', 'text-base')
   })
 
-  it("adds the trimmed text with the section's type, then clears and stays open", async () => {
+  it("adds the trimmed text with the section's type, reports the text it sent and stays open", async () => {
     const onAdd = vi.fn().mockResolvedValue(undefined)
+    const onAdded = vi.fn()
     const onClose = vi.fn()
-    render(form({ type: 'learn', onAdd, onClose }))
+    render(form({ type: 'learn', onAdd, onAdded, onClose }))
     type('  Firestore  ')
     fireEvent.click(addButton())
 
     expect(onAdd).toHaveBeenCalledWith({ type: 'learn', text: 'Firestore' })
-    await waitFor(() => expect(textbox()).toHaveValue(''))
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith('  Firestore  '))
     expect(textbox()).toHaveFocus()
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('starts from the draft it is given and reports every change', () => {
-    const onDraftChange = vi.fn()
-    render(form({ initialText: 'half typed', onDraftChange }))
+  it('shows the text it is given and reports every change', () => {
+    const onTextChange = vi.fn()
+    render(form({ initialText: 'half typed', onTextChange }))
     expect(textbox()).toHaveValue('half typed')
     type('half typed more')
-    expect(onDraftChange).toHaveBeenLastCalledWith('half typed more')
+    expect(onTextChange).toHaveBeenLastCalledWith('half typed more')
   })
 
-  it('reports an empty draft after a successful add', async () => {
-    const onDraftChange = vi.fn()
-    render(form({ onDraftChange }))
-    type('Trip')
-    fireEvent.click(addButton())
-    await waitFor(() => expect(onDraftChange).toHaveBeenLastCalledWith(''))
-  })
-
-  it('keeps text typed while the previous note was sending', async () => {
+  it('reports the text it sent, not text typed while sending', async () => {
     let finishAdd: () => void = () => {}
     const onAdd = vi.fn(() => new Promise<void>((resolve) => (finishAdd = resolve)))
-    render(form({ onAdd }))
+    const onAdded = vi.fn()
+    render(form({ onAdd, onAdded }))
     type('Trip')
     fireEvent.click(addButton())
     type('Next thought')
     await act(async () => finishAdd())
+    expect(onAdded).toHaveBeenCalledWith('Trip')
     expect(textbox()).toHaveValue('Next thought')
   })
 
@@ -95,7 +102,7 @@ describe('AddNoteForm', () => {
     type('Trip')
     fireEvent.keyDown(textbox(), { key: 'Enter', [modifier]: true })
     expect(onAdd).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(textbox()).toHaveValue(''))
+    await waitFor(() => expect(addButton()).toBeEnabled())
   })
 
   it('⌘+Return during an IME composition does not add', () => {
@@ -128,12 +135,14 @@ describe('AddNoteForm', () => {
       },
     ],
   ])('keeps the text and focus when adding %s', async (_, add) => {
-    render(form({ onAdd: vi.fn(add) }))
+    const onAdded = vi.fn()
+    render(form({ onAdd: vi.fn(add), onAdded }))
     type('Trip')
     fireEvent.click(addButton())
     await waitFor(() => expect(addButton()).toBeEnabled())
     expect(textbox()).toHaveValue('Trip')
     expect(textbox()).toHaveFocus()
+    expect(onAdded).not.toHaveBeenCalled()
   })
 
   it('Cancel and Escape close it', () => {

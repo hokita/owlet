@@ -272,6 +272,52 @@ describe('MonthPage', () => {
     expect(within(section('Events')).getByRole('textbox', { name: 'New note' })).toHaveValue('')
   })
 
+  it("an add that finishes after its form closed doesn't clear the draft typed since", async () => {
+    await renderLoaded()
+    let finishAdd: (note: unknown) => void = () => {}
+    mockApi.addNote.mockReturnValueOnce(new Promise((resolve) => (finishAdd = resolve)))
+    addNote('Zoo')
+    openAdd('Learned')
+    openAdd('Events')
+    const events = () => within(section('Events')).getByRole('textbox', { name: 'New note' })
+    expect(events()).toHaveValue('Zoo')
+    fireEvent.change(events(), { target: { value: 'Zoo trip' } })
+
+    await act(async () =>
+      finishAdd({
+        id: 'n9',
+        type: 'event',
+        text: 'Zoo',
+        source: 'app',
+        createdAt: '2026-11-09T00:00:00.000Z',
+      })
+    )
+    expect(events()).toHaveValue('Zoo trip')
+    openAdd('Learned')
+    openAdd('Events')
+    expect(events()).toHaveValue('Zoo trip')
+  })
+
+  it('an add that finishes after its form closed clears the unchanged draft', async () => {
+    await renderLoaded()
+    let finishAdd: (note: unknown) => void = () => {}
+    mockApi.addNote.mockReturnValueOnce(new Promise((resolve) => (finishAdd = resolve)))
+    addNote('Zoo')
+    openAdd('Learned')
+    openAdd('Events')
+
+    await act(async () =>
+      finishAdd({
+        id: 'n9',
+        type: 'event',
+        text: 'Zoo',
+        source: 'app',
+        createdAt: '2026-11-09T00:00:00.000Z',
+      })
+    )
+    expect(within(section('Events')).getByRole('textbox', { name: 'New note' })).toHaveValue('')
+  })
+
   it('Cancel closes the add row and drops its draft', async () => {
     await renderLoaded()
     openAdd('Events')

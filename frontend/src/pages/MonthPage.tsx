@@ -93,6 +93,10 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
     setDrafts((current) => ({ ...current, [type]: text }))
   }
 
+  function clearDraftIfUnchanged(type: NoteType, submittedText: string) {
+    setDrafts((current) => (current[type] === submittedText ? { ...current, [type]: '' } : current))
+  }
+
   function closeAdd(type: NoteType) {
     setDraft(type, '')
     setOpen(null)
@@ -228,9 +232,10 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
                   open?.kind === 'add' && open.type === type ? (
                     <AddNoteForm
                       type={type}
-                      initialText={drafts[type]}
-                      onDraftChange={(text) => setDraft(type, text)}
+                      text={drafts[type]}
+                      onTextChange={(text) => setDraft(type, text)}
                       onAdd={store.add}
+                      onAdded={(submittedText) => clearDraftIfUnchanged(type, submittedText)}
                       onClose={() => closeAdd(type)}
                     />
                   ) : null

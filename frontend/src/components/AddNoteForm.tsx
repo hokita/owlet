@@ -7,9 +7,10 @@ import NoteTextField from './NoteTextField'
 
 interface AddNoteFormProps {
   type: NoteType
-  initialText: string
-  onDraftChange: (text: string) => void
+  text: string
+  onTextChange: (text: string) => void
   onAdd: (input: { type: NoteType; text: string; kind?: NoteKind }) => Promise<void>
+  onAdded: (submittedText: string) => void
   onClose: () => void
 }
 
@@ -24,22 +25,15 @@ async function attempt(add: () => Promise<void>): Promise<boolean> {
 
 export default function AddNoteForm({
   type,
-  initialText,
-  onDraftChange,
+  text,
+  onTextChange,
   onAdd,
+  onAdded,
   onClose,
 }: AddNoteFormProps) {
-  const [text, setText] = useState(initialText)
   const [kind, setKind] = useState<NoteKind | null>(null)
   const [sending, setSending] = useState(false)
-  const latestText = useRef(initialText)
   const inputRef = useRef<HTMLTextAreaElement>(null)
-
-  function changeText(next: string) {
-    latestText.current = next
-    setText(next)
-    onDraftChange(next)
-  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -50,7 +44,7 @@ export default function AddNoteForm({
     const input = type === 'event' && kind ? { type, text: trimmed, kind } : { type, text: trimmed }
     const added = await attempt(() => onAdd(input))
     if (added) {
-      if (latestText.current === draft) changeText('')
+      onAdded(draft)
       setKind(null)
     }
     setSending(false)
@@ -67,7 +61,7 @@ export default function AddNoteForm({
         label="New note"
         placeholder="Note…"
         value={text}
-        onChange={changeText}
+        onChange={onTextChange}
         inputRef={inputRef}
       />
       {type === 'event' && <KindPicker kind={kind} onChange={setKind} />}
