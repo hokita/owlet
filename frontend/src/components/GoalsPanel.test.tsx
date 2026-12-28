@@ -63,6 +63,21 @@ describe('GoalsPanel', () => {
     expect(within(agentRow).getByRole('img', { name: 'Added by an agent' })).toBeInTheDocument()
   })
 
+  it('says once that every goal came from the agent, with no badge on the rows', async () => {
+    await renderLoaded([{ ...run, source: 'api' }, read])
+    expect(within(panel()).getByText('All 2 added by your agent')).toBeInTheDocument()
+    expect(within(panel()).queryAllByRole('img', { name: 'Added by an agent' })).toEqual([])
+  })
+
+  it('says nothing about sources when the goals come from both, or only the app', async () => {
+    const { unmount } = await renderLoaded()
+    expect(within(panel()).queryByText(/added by your agent/)).toBeNull()
+    unmount()
+    await renderLoaded([run])
+    expect(within(panel()).queryByText(/added by your agent/i)).toBeNull()
+    expect(within(panel()).queryAllByRole('img', { name: 'Added by an agent' })).toEqual([])
+  })
+
   it('shows one placeholder for the goals while they load', () => {
     mockApi.getGoals.mockReturnValue(new Promise(() => {}))
     render(<GoalsPanel year={2027} />, { wrapper: GoalsProvider })

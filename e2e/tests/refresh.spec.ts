@@ -27,6 +27,6 @@ test('a note added over MCP shows after pulling to refresh', async ({ page, requ
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 
-  const row = page.getByRole('listitem').filter({ hasText: `muse ${run}` })
-  await expect(row.getByRole('img', { name: 'Added by an agent' })).toBeVisible()
+  await expect(page.getByText(`muse ${run}`)).toBeVisible()
+  await expect(page.getByText('1 note this month, added by your agent')).toBeVisible()
 })

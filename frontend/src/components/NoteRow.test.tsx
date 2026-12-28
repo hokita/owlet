@@ -22,7 +22,9 @@ function swipe(el: HTMLElement, from: number, to: number, y = 0) {
 function renderRow(props: Partial<ComponentProps<typeof NoteRow>> = {}) {
   const onDelete = vi.fn()
   const onEdit = vi.fn()
-  render(<NoteRow note={note} onDelete={onDelete} onEdit={onEdit} saving={false} {...props} />)
+  render(
+    <NoteRow note={note} onDelete={onDelete} onEdit={onEdit} saving={false} showSource {...props} />
+  )
   return { onDelete, onEdit }
 }
 
@@ -71,6 +73,11 @@ describe('NoteRow', () => {
   it('marks notes added by an agent', () => {
     renderRow({ note: { ...note, source: 'api' } })
     expect(screen.getByLabelText('Added by an agent')).toHaveTextContent('agent')
+  })
+
+  it('hides the agent mark when the page states sources once', () => {
+    renderRow({ note: { ...note, source: 'api' }, showSource: false })
+    expect(screen.queryByLabelText('Added by an agent')).not.toBeInTheDocument()
   })
 
   it('has no agent mark on app notes', () => {

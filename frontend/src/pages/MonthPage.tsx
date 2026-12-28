@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { signOut } from 'firebase/auth'
+import { Bot } from 'lucide-react'
 import { auth } from '../firebase'
 import type { NoteUpdate } from '../api'
 import { formatMonth, formatShortMonth, shiftMonth } from '../month'
@@ -12,6 +13,7 @@ import type { EditDraft } from '../editDraft'
 import NoteRow from '../components/NoteRow'
 import NoteSection from '../components/NoteSection'
 import ListSkeleton from '../components/ListSkeleton'
+import { describeNoteSources } from '../noteSources'
 import PageHeader from '../components/PageHeader'
 import PullIndicator from '../components/PullIndicator'
 import ViewTabs from '../components/ViewTabs'
@@ -26,6 +28,8 @@ import { useSectionAdds } from '../useSectionAdds'
 const NOTICE_MS = 5000
 
 const AUTO_REFRESH_MIN_MS = 30_000
+
+const SECTIONS_GRID = 'lg:grid-cols-3 lg:items-start'
 
 const SECTIONS: { type: NoteType; title: string; addLabel: string }[] = [
   { type: 'event', title: 'Events', addLabel: 'Add event' },
@@ -58,6 +62,7 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
   const mounted = useRef(true)
   const mainRef = useRef<HTMLElement>(null)
   const goalStores = useGoalStores()
+  const sources = describeNoteSources(notes)
 
   useEffect(() => {
     mounted.current = true
@@ -166,6 +171,7 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
         onDelete={() => handleDelete(note)}
         onEdit={() => setOpen({ kind: 'edit', note, draft: editDraftFor(note, month) })}
         saving={savingIds.has(note.id)}
+        showSource={sources.perRow}
         editButtonRef={(button) => focusReturnedRow(note.id, button)}
       />
     )
@@ -183,7 +189,7 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
         <ViewTabs month={month} goalsYear={month.year} active="month" onSwitch={onOpenGoals} />
       </PageHeader>
 
-      <main ref={mainRef} className="mx-auto max-w-2xl px-4 pt-4 pb-24">
+      <main ref={mainRef} className="mx-auto max-w-2xl px-4 pt-4 pb-24 lg:max-w-6xl">
         <PullIndicator distance={pull.distance} state={pull.state} />
 
         {loadError && (
@@ -214,13 +220,30 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
           </p>
         )}
 
-        {!loaded
-          ? !loadError && <ListSkeleton label="Loading notes" lists={SECTIONS.length} headings />
-          : SECTIONS.map(({ type, title, addLabel }) => (
+        {loaded && sources.line && (
+          <p className="mb-4 flex items-center gap-2 text-sm text-gray-500">
+            <Bot aria-hidden="true" className="size-4 shrink-0" />
+            {sources.line}
+          </p>
+        )}
+
+        {!loaded ? (
+          !loadError && (
+            <ListSkeleton
+              label="Loading notes"
+              lists={SECTIONS.length}
+              headings
+              className={SECTIONS_GRID}
+            />
+          )
+        ) : (
+          <div className={`grid gap-6 ${SECTIONS_GRID}`}>
+            {SECTIONS.map(({ type, title, addLabel }) => (
               <NoteSection
                 key={type}
                 type={type}
                 title={title}
+                count={notes.filter((n) => n.type === type).length}
                 addLabel={addLabel}
                 onStartAdding={() => setOpen({ kind: 'add', type })}
                 addButtonRef={(button) => (addButtons.current[type] = button)}
@@ -239,8 +262,10 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
                 {notes.filter((n) => n.type === type).map(renderRow)}
               </NoteSection>
             ))}
+          </div>
+        )}
 
-        <div className="flex justify-end">
+        <div className="mt-6 flex justify-end">
           <button
             type="button"
             onClick={handleSignOut}

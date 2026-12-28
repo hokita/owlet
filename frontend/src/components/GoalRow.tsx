@@ -7,6 +7,7 @@ interface GoalRowProps {
   goal: Goal
   editing: boolean
   saving: boolean
+  showSource: boolean
   onEdit: () => void
   onSave: (text: string) => void
   onCancel: () => void
@@ -17,6 +18,7 @@ export default function GoalRow({
   goal,
   editing,
   saving,
+  showSource,
   onEdit,
   onSave,
   onCancel,
@@ -68,7 +70,7 @@ export default function GoalRow({
         >
           {goal.text}
         </button>
-        {goal.source === 'api' && (
+        {showSource && goal.source === 'api' && (
           <span
             role="img"
             aria-label="Added by an agent"

@@ -73,6 +73,10 @@ async function renderLoaded(
   return view
 }
 
+function sectionCount(name: string) {
+  return within(section(name)).queryByTestId('section-count')?.textContent ?? null
+}
+
 const ADD_LABELS: Record<string, string> = {
   Events: 'Add event',
   Learned: 'Add learning',
@@ -374,6 +378,48 @@ describe('MonthPage', () => {
     mockApi.addNote.mockRejectedValue(new Error('API error: 500'))
     addNote('Read')
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not add: API error: 500')
+  })
+
+  describe('sources and counts', () => {
+    const fromAgent = (note: typeof trip) => ({ ...note, source: 'api' })
+    const badges = () => screen.queryAllByRole('img', { name: 'Added by an agent' })
+
+    it('says once that every note came from the agent, with no badge on the rows', async () => {
+      await renderLoaded([fromAgent(trip), fromAgent(firestore), fromAgent(run)])
+      expect(screen.getByText('3 notes this month, all added by your agent')).toBeInTheDocument()
+      expect(badges()).toEqual([])
+    })
+
+    it('with mixed sources, counts the agent notes and badges their rows', async () => {
+      await renderLoaded([fromAgent(trip), firestore, run])
+      expect(screen.getByText('3 notes this month, 1 added by your agent')).toBeInTheDocument()
+      expect(badges()).toHaveLength(1)
+      expect(within(badges()[0].closest('li')!).getByText('Trip')).toBeInTheDocument()
+    })
+
+    it('says only the count when no note came from the agent', async () => {
+      await renderLoaded()
+      expect(screen.getByText('3 notes this month')).toBeInTheDocument()
+      expect(badges()).toEqual([])
+    })
+
+    it('says nothing about sources for an empty month or while loading', async () => {
+      deferReview()
+      const { unmount } = render(
+        <MonthPage month={november} onNavigate={vi.fn()} onOpenGoals={vi.fn()} />
+      )
+      expect(screen.queryByText(/this month/)).toBeNull()
+      unmount()
+      await renderLoaded([])
+      expect(screen.queryByText(/this month/)).toBeNull()
+    })
+
+    it('counts the notes after each heading, and none for an empty section', async () => {
+      await renderLoaded()
+      expect(sectionCount('Events')).toBe('2')
+      expect(sectionCount('Learned')).toBe('1')
+      expect(sectionCount('Next steps')).toBeNull()
+    })
   })
 
   describe('deleting', () => {

@@ -10,10 +10,18 @@ interface NoteRowProps {
   onDelete: () => void
   onEdit: () => void
   saving: boolean
+  showSource: boolean
   editButtonRef?: (button: HTMLButtonElement | null) => void
 }
 
-export default function NoteRow({ note, onDelete, onEdit, saving, editButtonRef }: NoteRowProps) {
+export default function NoteRow({
+  note,
+  onDelete,
+  onEdit,
+  saving,
+  showSource,
+  editButtonRef,
+}: NoteRowProps) {
   const swipe = useSwipeToDelete(onDelete, !saving)
   const offset = swipe.offset
   const kind = note.type === 'event' && note.kind ? note.kind : null
@@ -51,7 +59,7 @@ export default function NoteRow({ note, onDelete, onEdit, saving, editButtonRef 
             </span>
           )}
         </button>
-        {note.source === 'api' && (
+        {showSource && note.source === 'api' && (
           <span
             role="img"
             aria-label="Added by an agent"

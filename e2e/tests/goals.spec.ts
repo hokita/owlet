@@ -77,7 +77,7 @@ test('the goals tab opens from a month, plans next year in December, and goes ba
   expect((await deleted).status()).toBe(204)
 })
 
-test('a goal Muse adds shows with the agent badge', async ({ page, request }) => {
+test('a goal Muse adds is marked once under the heading', async ({ page, request }) => {
   const added = await callGoalTool<{ status: string; goal: { id: string } }>(request, 'add_goal', {
     year: 2003,
     text: `Read 24 books ${run}`,
@@ -88,7 +88,9 @@ test('a goal Muse adds shows with the agent badge', async ({ page, request }) =>
   await page.goto('/2003/goals')
   const goals = page.getByRole('region', { name: '2003 goals' })
   const row = goals.getByRole('listitem').filter({ hasText: `Read 24 books ${run}` })
-  await expect(row.getByRole('img', { name: 'Added by an agent' })).toBeVisible()
+  await expect(row).toBeVisible()
+  await expect(goals.getByText('Added by your agent')).toBeVisible()
+  await expect(row.getByRole('img', { name: 'Added by an agent' })).toHaveCount(0)
 
   const deleted = page.waitForResponse((res) => res.request().method() === 'DELETE')
   await goals.getByRole('button', { name: `Delete goal "Read 24 books ${run}"` }).click()

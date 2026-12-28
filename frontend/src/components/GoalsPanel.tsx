@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Bot } from 'lucide-react'
+import { describeGoalSources } from '../noteSources'
 import { useYearGoals } from '../useYearGoals'
 import type { Goal } from '../goals'
 import AddRowButton from './AddRowButton'
@@ -16,6 +18,7 @@ export default function GoalsPanel({ year }: { year: number }) {
   const goals = useYearGoals(year)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const sources = describeGoalSources(goals.goals)
 
   function handleSave(goal: Goal, text: string) {
     setEditingId(null)
@@ -27,6 +30,12 @@ export default function GoalsPanel({ year }: { year: number }) {
       <h2 className="mb-2 text-base font-semibold text-gray-900">
         {goalsHeading(year, goals.loaded, goals.goals.length)}
       </h2>
+      {goals.loaded && sources.line && (
+        <p className="mb-2 flex items-center gap-2 text-sm text-gray-500">
+          <Bot aria-hidden="true" className="size-4 shrink-0" />
+          {sources.line}
+        </p>
+      )}
 
       {goals.loadError && (
         <div
@@ -59,6 +68,7 @@ export default function GoalsPanel({ year }: { year: number }) {
                 goal={goal}
                 editing={editingId === goal.id}
                 saving={goals.savingIds.has(goal.id)}
+                showSource={sources.perRow}
                 onEdit={() => setEditingId(goal.id)}
                 onSave={(text) => handleSave(goal, text)}
                 onCancel={() => setEditingId(null)}

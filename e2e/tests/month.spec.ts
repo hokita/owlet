@@ -90,8 +90,8 @@ test('each section adds to itself and keeps its add row open for the next note',
   page,
 }) => {
   await signIn(page)
-  await page.goto('/2001/6')
-  await expect(page.getByRole('heading', { name: 'June 2001' })).toBeVisible()
+  await page.goto('/2005/1')
+  await expect(page.getByRole('heading', { name: 'January 2005' })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'New note' })).toHaveCount(0)
 
   await addNote(page, 'learn', `first ${run}`)
@@ -107,6 +107,26 @@ test('each section adds to itself and keeps its add row open for the next note',
     noteSection(page, 'next').getByRole('button', { name: 'Add next step' })
   ).toBeVisible()
 })
+
+for (const [width, columns] of [
+  [1280, 3],
+  [1023, 1],
+  [390, 1],
+] as const) {
+  test(`at ${width}px the sections sit in ${columns === 3 ? 'three columns' : 'one column'}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await signIn(page)
+    await page.goto('/2005/3')
+    const tops = await Promise.all(
+      ['Events', 'Learned', 'Next steps'].map(
+        async (name) => (await page.getByRole('region', { name }).boundingBox())!.y
+      )
+    )
+    expect(new Set(tops).size).toBe(columns === 3 ? 1 : 3)
+  })
+}
 
 test('moves between months with the arrows and the back button', async ({ page }) => {
   await signIn(page)
