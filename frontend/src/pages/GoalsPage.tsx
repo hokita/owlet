@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import type { YearMonth } from '../month'
 import Button from '../components/Button'
 import GoalsPanel from '../components/GoalsPanel'
+import { PAGE_WIDTH } from '../layout'
 import PageHeader from '../components/PageHeader'
 import PullIndicator from '../components/PullIndicator'
 import ViewTabs from '../components/ViewTabs'
@@ -37,17 +38,19 @@ export default function GoalsPage({ year, from, onOpenMonth, onOpenGoals }: Goal
         <ViewTabs month={from} goalsYear={year} active="goals" onSwitch={onOpenMonth} />
       </PageHeader>
 
-      <main ref={mainRef} className="mx-auto max-w-2xl px-4 pt-4 pb-16">
+      <main ref={mainRef} className={`mx-auto ${PAGE_WIDTH} px-4 pt-4 pb-16`}>
         <PullIndicator distance={pull.distance} state={pull.state} />
-        <GoalsPanel year={year} />
-        {plansNextYear && (
-          <div className="mt-4 flex">
-            <Button variant="secondary" type="button" onClick={() => onOpenGoals(year + 1)}>
-              Plan {year + 1} goals
-              <ChevronRight aria-hidden="true" className="size-4" />
-            </Button>
-          </div>
-        )}
+        <div className="max-w-2xl">
+          <GoalsPanel year={year} />
+          {plansNextYear && (
+            <div className="mt-4 flex">
+              <Button variant="secondary" type="button" onClick={() => onOpenGoals(year + 1)}>
+                Plan {year + 1} goals
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </Button>
+            </div>
+          )}
+        </div>
       </main>
     </div>
   )

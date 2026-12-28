@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
+import { deleteRow } from '../fixtures/rows'
 import { addNote, noteSection, openAddRow } from '../fixtures/notes'
 
 const run = Date.now()
@@ -65,7 +66,7 @@ test.describe('at iPhone width', () => {
     for (let i = 1; i <= 6; i++) await addNote(page, 'event', `pad ${i} ${run}`)
     const input = await openAddRow(page, 'next')
     await input.fill(['a', 'b', 'c', 'd', 'e'].join('\n'))
-    await page.getByRole('button', { name: `Delete "pad 6 ${run}"` }).click()
+    await deleteRow(page.getByRole('button', { name: `Delete "pad 6 ${run}"` }))
     const toast = page.getByRole('status')
     await expect(toast).toContainText('Deleted')
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))

@@ -1,5 +1,6 @@
 import type { Goal } from '../goals'
 import { useSwipeToDelete } from '../useSwipeToDelete'
+import RowDeleteButton from './RowDeleteButton'
 import SwipeDeleteLayer from './SwipeDeleteLayer'
 import GoalEditor from './GoalEditor'
 
@@ -7,6 +8,7 @@ interface GoalRowProps {
   goal: Goal
   editing: boolean
   saving: boolean
+  showSource: boolean
   onEdit: () => void
   onSave: (text: string) => void
   onCancel: () => void
@@ -17,6 +19,7 @@ export default function GoalRow({
   goal,
   editing,
   saving,
+  showSource,
   onEdit,
   onSave,
   onCancel,
@@ -68,7 +71,7 @@ export default function GoalRow({
         >
           {goal.text}
         </button>
-        {goal.source === 'api' && (
+        {showSource && goal.source === 'api' && (
           <span
             role="img"
             aria-label="Added by an agent"
@@ -78,15 +81,11 @@ export default function GoalRow({
             agent
           </span>
         )}
-        <button
-          type="button"
-          onClick={onDelete}
+        <RowDeleteButton
+          label={`Delete goal "${goal.text}"`}
           disabled={saving}
-          aria-label={`Delete goal "${goal.text}"`}
-          className="shrink-0 cursor-pointer rounded-lg px-2 py-1 text-sm text-red-600 opacity-0 hover:bg-red-50 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus:not-sr-only [@media(hover:none)]:focus:opacity-100"
-        >
-          Delete
-        </button>
+          onClick={onDelete}
+        />
       </div>
     </li>
   )

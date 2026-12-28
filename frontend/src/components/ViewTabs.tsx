@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { formatMonth, formatMonthName, goalsPath, monthPath } from '../month'
 import type { YearMonth } from '../month'
+import { PAGE_WIDTH } from '../layout'
 
 interface ViewTabsProps {
   month: YearMonth
@@ -46,7 +47,7 @@ function Tab({
 
 export default function ViewTabs({ month, goalsYear, active, onSwitch }: ViewTabsProps) {
   return (
-    <nav aria-label="Month and goals" className="mx-auto flex max-w-2xl gap-6 px-4">
+    <nav aria-label="Month and goals" className={`mx-auto flex ${PAGE_WIDTH} gap-6 px-4`}>
       <Tab href={monthPath(month)} current={active === 'month'} onSwitch={onSwitch}>
         {month.year === goalsYear ? formatMonthName(month) : formatMonth(month)}
       </Tab>

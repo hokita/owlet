@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { PAGE_WIDTH } from '../layout'
 
 interface PageHeaderProps {
   title: string
@@ -23,7 +24,9 @@ export default function PageHeader({
 }: PageHeaderProps) {
   return (
     <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-      <div className="mx-auto flex max-w-2xl items-center justify-between px-2">
+      <div
+        className={`mx-auto flex ${PAGE_WIDTH} items-center justify-between px-2 lg:justify-start lg:gap-2`}
+      >
         <button
           type="button"
           aria-label={previousLabel}

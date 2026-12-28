@@ -49,7 +49,7 @@ test('moves a note to another month', async ({ page }) => {
 test.describe('on a touch phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
 
-  test('Muse update_note shows after pulling to refresh, with the agent badge', async ({
+  test('Muse update_note shows after pulling to refresh, still marked as from the agent', async ({
     page,
     request,
   }) => {
@@ -87,7 +87,7 @@ test.describe('on a touch phone', () => {
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 
-    const row = page.getByRole('listitem').filter({ hasText: `muse edited ${run}` })
-    await expect(row.getByRole('img', { name: 'Added by an agent' })).toBeVisible()
+    await expect(page.getByText(`muse edited ${run}`)).toBeVisible()
+    await expect(page.getByText('1 note this month, added by your agent')).toBeVisible()
   })
 })

@@ -164,26 +164,42 @@ Branch `feat/redesign-section-add-rows`. As built; deviations from the first dra
 
 ## Step 4 (PR 4): Desktop columns, counts and the source line
 
+Branch `feat/redesign-desktop-columns`. As built; deviations from the first draft of this step are in the table.
+
 **Files:**
 
-- Modify: `frontend/src/pages/MonthPage.tsx`: `main` widens from `max-w-2xl` to `max-w-6xl`, and the sections sit in `grid gap-6 lg:grid-cols-3` (three columns from 1024px; stacked below that, as now)
-- Create: `frontend/src/noteSources.ts` with `describeSources(notes: Note[]): { line: string; perRow: boolean }`, plus `noteSources.test.ts`
-- Modify: `NoteRow.tsx`, `GoalRow.tsx`, `GoalsPage.tsx`: show the "agent" badge only when `perRow` is true
-- Modify: `NoteSection.tsx`: count after the heading (`Events 4`, in `text-gray-500`)
+- Create: `frontend/src/noteSources.ts` (`describeNoteSources(items)` and `describeGoalSources(items)`, each returning `{ line: string | null; perRow: boolean }`) and `noteSources.test.ts`
+- Modify: `pages/MonthPage.tsx`: `main` is `max-w-2xl lg:max-w-6xl`; sections sit in `grid gap-6 lg:grid-cols-3 lg:items-start`; the source line (lucide `Bot` icon) sits above the grid once the month has loaded
+- Modify: `components/NoteSection.tsx`: the count after the heading, hidden at 0; `components/ListSkeleton.tsx` takes the same grid class, so loading matches the columns
+- Modify: `components/NoteRow.tsx`, `components/GoalRow.tsx`: `showSource` prop; the badge shows only when it is true
+- Modify: `components/GoalsPanel.tsx`: the goals line under the heading
 
-**Decisions (copy):**
+**Copy:**
 
-| Notes in the month  | Source line                                     | Per-row badge      |
-| ------------------- | ----------------------------------------------- | ------------------ |
-| 0                   | none                                            | none               |
-| all from the agent  | `<n> notes this month, all added by your agent` | no                 |
-| none from the agent | `<n> notes this month`                          | no                 |
-| mixed               | `<n> notes this month, <k> added by your agent` | yes, on agent rows |
+| Notes in the month  | Source line                                                                                         | Per-row badge      |
+| ------------------- | --------------------------------------------------------------------------------------------------- | ------------------ |
+| 0                   | none                                                                                                | none               |
+| all from the agent  | `<n> notes this month, all added by your agent`; one note: `1 note this month, added by your agent` | no                 |
+| none from the agent | `<n> notes this month`                                                                              | no                 |
+| mixed               | `<n> notes this month, <k> added by your agent`                                                     | yes, on agent rows |
 
-Goals use the same rules, with the line `All <n> added by your agent` under the goals title when all came from the agent. Singular forms are `1 note`, and `All 1` becomes `Added by your agent`.
+| Goals in the year                | Line under the heading                                         | Per-row badge      |
+| -------------------------------- | -------------------------------------------------------------- | ------------------ |
+| all from the agent               | `All <n> added by your agent`; one goal: `Added by your agent` | no                 |
+| mixed                            | none                                                           | yes, on agent rows |
+| none from the agent, or no goals | none                                                           | no                 |
 
-- [ ] Failing tests first: one `noteSources.test.ts` case per table row, plus singular cases. Then a MonthPage test that the badge is gone when all notes come from the agent.
-- [ ] Screenshots at 1280 and 390, then commit.
+| First draft of this step           | Built                                                                                                                                                                                         | Why                                                                                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| One `describeSources(notes)`       | `describeNoteSources` and `describeGoalSources`                                                                                                                                               | Notes and goals have different copy; one function would need a mode                                                                    |
+| `GoalsPage.tsx` changes            | `GoalsPanel.tsx` changes                                                                                                                                                                      | The heading and rows live in `GoalsPanel` since step 2                                                                                 |
+| Goals: "same rules"                | A goals line only when all came from the agent                                                                                                                                                | The heading already gives the count ("3 goals for 2026"); a mixed line would repeat it                                                 |
+| Count always shown                 | Hidden at 0                                                                                                                                                                                   | An empty section shows only its add row; "0" adds nothing                                                                              |
+| Mock: "Next" heading, account icon | "Next steps" (#56), Sign out at the end                                                                                                                                                       | Earlier decisions kept (see the table at the top)                                                                                      |
+| Not in the plan                    | Header, tabs, month and goals share `PAGE_WIDTH` (`max-w-2xl lg:max-w-6xl`, `layout.ts`); from 1024px the arrows sit beside the title on the left; the goals list keeps `max-w-2xl` inside it | As in the mocks; a header narrower than the columns didn't line up, and a width per screen would move the tabs between Month and Goals |
+| Not in the plan                    | `RowDeleteButton` (notes and goals): on mouse devices it sits over the row's right end, shows on hover or focus, and ignores the pointer while hidden                                         | The hidden button reserved ~60px per row, so notes wrapped at half a 340px column                                                      |
+
+- [x] Failing tests first: `noteSources.test.ts` (one case per row plus singular forms), MonthPage and GoalsPanel tests for the line, counts and badges, e2e for the columns at 1280 / 1023 / 390 px, a mixed month, text width and header alignment at 1280 px.
 
 ## Rollback
 
