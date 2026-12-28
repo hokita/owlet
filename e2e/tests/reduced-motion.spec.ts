@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
+import { addNote } from '../fixtures/notes'
 
 const run = Date.now()
 const SLIDE = 'transform, translate, scale, rotate'
@@ -24,9 +25,7 @@ async function expectMotionOnlyWithoutReduce(page: Page, row: Locator) {
 test('row slides and the pull area animate only when reduced motion is off', async ({ page }) => {
   await signIn(page)
   await page.goto('/2004/3')
-  await page.getByRole('button', { name: 'learn', exact: true }).click()
-  await page.getByRole('textbox', { name: 'New note' }).fill(`motion ${run}`)
-  await page.getByRole('button', { name: 'Add note' }).click()
+  await addNote(page, 'learn', `motion ${run}`)
   const noteRow = page.getByRole('button', { name: `Edit "motion ${run}"` }).locator('..')
   await expect(noteRow).toBeVisible()
   await expectMotionOnlyWithoutReduce(page, noteRow)

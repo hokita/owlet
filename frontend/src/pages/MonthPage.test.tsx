@@ -45,12 +45,6 @@ function Providers({ children }: { children: ReactNode }) {
 function render(ui: ReactElement) {
   return rtlRender(ui, { wrapper: Providers })
 }
-import {
-  installFakeResizeObserver,
-  setFormHeight,
-  triggerResize,
-  uninstallFakeResizeObserver,
-} from '../testing/fakeResizeObserver'
 
 const november = { year: 2026, month: 11 }
 const trip = { id: 'n1', type: 'event', text: 'Trip', createdAt: '2026-11-01T00:00:00.000Z' }
@@ -79,7 +73,21 @@ async function renderLoaded(
   return view
 }
 
-function addNote(text: string) {
+const ADD_LABELS: Record<string, string> = {
+  Events: 'Add event',
+  Learned: 'Add learning',
+  'Next steps': 'Add next step',
+}
+
+function openAdd(sectionName: string) {
+  fireEvent.click(
+    within(section(sectionName)).getByRole('button', { name: ADD_LABELS[sectionName] })
+  )
+}
+
+function addNote(text: string, sectionName = 'Events') {
+  if (!within(section(sectionName)).queryByRole('textbox', { name: 'New note' }))
+    openAdd(sectionName)
   fireEvent.change(screen.getByRole('textbox', { name: 'New note' }), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
 }
@@ -126,7 +134,6 @@ describe('MonthPage', () => {
 
   afterEach(() => {
     vi.useRealTimers()
-    uninstallFakeResizeObserver()
   })
 
   it('shows the month and its notes grouped by type', async () => {
@@ -137,11 +144,29 @@ describe('MonthPage', () => {
     expect(events.map((li) => li.textContent)).toEqual([
       expect.stringContaining('Trip'),
       expect.stringContaining('Run'),
+      'Add event',
     ])
     expect(within(section('Learned')).getByText('Firestore')).toBeInTheDocument()
-    expect(
-      within(section('Next steps')).getByText('Nothing yet. Add one below.')
-    ).toBeInTheDocument()
+    const next = within(section('Next steps')).getAllByRole('listitem')
+    expect(next).toHaveLength(1)
+    expect(within(next[0]).getByRole('button', { name: 'Add next step' })).toBeInTheDocument()
+    expect(screen.queryByText('Nothing yet. Add one below.')).not.toBeInTheDocument()
+  })
+
+  it('ends each section with its own add row', async () => {
+    await renderLoaded()
+    for (const [name, label] of Object.entries(ADD_LABELS)) {
+      const items = within(section(name)).getAllByRole('listitem')
+      const button = within(items[items.length - 1]).getByRole('button', { name: label })
+      expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    }
+    expect(screen.queryByRole('textbox', { name: 'New note' })).toBeNull()
+  })
+
+  it('offers no add row while the month loads', () => {
+    deferReview()
+    render(<MonthPage month={november} onNavigate={vi.fn()} onOpenGoals={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: /^Add / })).toBeNull()
   })
 
   it('shows one placeholder for the notes while the month loads', async () => {
@@ -160,47 +185,24 @@ describe('MonthPage', () => {
     expect(screen.queryByRole('status', { name: 'Loading notes' })).not.toBeInTheDocument()
   })
 
-  describe('when loading fails', () => {
-    const added = { id: 'n4', type: 'next', text: 'Read', createdAt: '2026-11-04T00:00:00.000Z' }
+  it('offers no add row after a failed load, and shows them once Retry loads the month', async () => {
+    mockApi.getReview.mockRejectedValueOnce(new Error('API error: 500'))
+    render(<MonthPage month={november} onNavigate={vi.fn()} onOpenGoals={vi.fn()} />)
+    await screen.findByRole('button', { name: 'Retry' })
+    expect(screen.queryByRole('button', { name: /^Add / })).toBeNull()
 
-    async function renderFailedLoad() {
-      mockApi.getReview.mockRejectedValueOnce(new Error('API error: 500'))
-      render(<MonthPage month={november} onNavigate={vi.fn()} onOpenGoals={vi.fn()} />)
-      await screen.findByRole('button', { name: 'Retry' })
-    }
-
-    it('keeps the load error and shows no partial month after adding a note', async () => {
-      await renderFailedLoad()
-      mockApi.addNote.mockResolvedValue(added)
-      addNote('Read')
-      await waitFor(() => expect(screen.getByRole('textbox', { name: 'New note' })).toHaveValue(''))
-
-      expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load notes for November 2026.")
-      expect(screen.queryByRole('region', { name: 'Events' })).not.toBeInTheDocument()
-      expect(screen.queryByText('Nothing yet. Add one below.')).not.toBeInTheDocument()
-    })
-
-    it('Retry loads the month, including notes added meanwhile', async () => {
-      await renderFailedLoad()
-      mockApi.addNote.mockResolvedValue(added)
-      addNote('Read')
-      await waitFor(() => expect(mockApi.addNote).toHaveBeenCalled())
-
-      mockApi.getReview.mockResolvedValueOnce({ ...november, notes: [trip, firestore, added] })
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-
-      await screen.findByRole('region', { name: 'Events' })
-      expect(within(section('Events')).getByText('Trip')).toBeInTheDocument()
-      expect(within(section('Learned')).getByText('Firestore')).toBeInTheDocument()
-      expect(within(section('Next steps')).getByText('Read')).toBeInTheDocument()
-      expect(mockApi.getReview).toHaveBeenCalledTimes(2)
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    })
+    mockApi.getReview.mockResolvedValueOnce({ ...november, notes: [trip] })
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(
+      await within(await screen.findByRole('region', { name: 'Events' })).findByRole('button', {
+        name: 'Add event',
+      })
+    ).toBeInTheDocument()
   })
 
-  it('draws the month arrows and the send button as icons, not text glyphs', async () => {
+  it('draws the month arrows as icons, not text glyphs', async () => {
     await renderLoaded([])
-    for (const name of ['Previous month', 'Next month', 'Add note']) {
+    for (const name of ['Previous month', 'Next month']) {
       const button = screen.getByRole('button', { name })
       expect(button.textContent).toBe('')
       expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
@@ -216,60 +218,83 @@ describe('MonthPage', () => {
     expect(onNavigate).toHaveBeenCalledWith({ year: 2026, month: 12 })
   })
 
-  it('adds a note to its section', async () => {
+  it('adds a note to the section whose add row was used, and keeps the row open', async () => {
     await renderLoaded([])
     const next = { id: 'n4', type: 'next', text: 'Read', createdAt: '2026-11-04T00:00:00.000Z' }
     mockApi.addNote.mockResolvedValue(next)
-    fireEvent.click(screen.getByRole('button', { name: 'next' }))
-    addNote('Read')
+    addNote('Read', 'Next steps')
     expect(await within(section('Next steps')).findByText('Read')).toBeInTheDocument()
     expect(mockApi.addNote).toHaveBeenCalledWith(november, { type: 'next', text: 'Read' })
+    expect(within(section('Next steps')).getByRole('textbox', { name: 'New note' })).toHaveValue('')
   })
 
-  describe('adding before the month has loaded', () => {
-    const added = { id: 'n4', type: 'event', text: 'Early', createdAt: '2026-11-04T00:00:00.000Z' }
+  it('keeps one form open at a time, and each section keeps its own draft', async () => {
+    await renderLoaded()
+    openAdd('Events')
+    fireEvent.change(screen.getByRole('textbox', { name: 'New note' }), {
+      target: { value: 'half an event' },
+    })
+    openAdd('Learned')
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+    expect(within(section('Learned')).getByRole('textbox', { name: 'New note' })).toHaveValue('')
+    expect(within(section('Events')).getByRole('button', { name: 'Add event' })).toBeInTheDocument()
 
-    function renderWithPendingRequests() {
-      let resolveLoad: (review: unknown) => void = () => {}
-      let resolveAdd: (note: unknown) => void = () => {}
-      mockApi.getReview.mockReturnValue(new Promise((resolve) => (resolveLoad = resolve)))
-      mockApi.addNote.mockReturnValue(new Promise((resolve) => (resolveAdd = resolve)))
-      render(<MonthPage month={november} onNavigate={vi.fn()} onOpenGoals={vi.fn()} />)
-      return {
-        finishLoad: (notes: unknown[]) => act(async () => resolveLoad({ ...november, notes })),
-        finishAdd: () => act(async () => resolveAdd(added)),
-      }
-    }
+    openAdd('Events')
+    expect(within(section('Events')).getByRole('textbox', { name: 'New note' })).toHaveValue(
+      'half an event'
+    )
+  })
 
-    it('shows the note once when the load lands first and already includes it', async () => {
-      const { finishLoad, finishAdd } = renderWithPendingRequests()
-      addNote('Early')
-      await finishLoad([trip, added])
-      await finishAdd()
-
-      expect(within(section('Events')).getAllByText('Early')).toHaveLength(1)
-      expect(within(section('Events')).getByText('Trip')).toBeInTheDocument()
+  it('an add still sending when another add row opens lands in its own section', async () => {
+    await renderLoaded()
+    let finishAdd: (note: unknown) => void = () => {}
+    mockApi.addNote.mockReturnValueOnce(new Promise((resolve) => (finishAdd = resolve)))
+    addNote('Zoo')
+    openAdd('Learned')
+    fireEvent.change(screen.getByRole('textbox', { name: 'New note' }), {
+      target: { value: 'typing' },
     })
 
-    it('shows the note once when the add lands first and the load includes it', async () => {
-      const { finishLoad, finishAdd } = renderWithPendingRequests()
-      addNote('Early')
-      await finishAdd()
-      await finishLoad([trip, added])
+    await act(async () =>
+      finishAdd({
+        id: 'n9',
+        type: 'event',
+        text: 'Zoo',
+        source: 'app',
+        createdAt: '2026-11-09T00:00:00.000Z',
+      })
+    )
+    expect(within(section('Events')).getByText('Zoo')).toBeInTheDocument()
+    expect(within(section('Learned')).getByRole('textbox', { name: 'New note' })).toHaveValue(
+      'typing'
+    )
+    openAdd('Events')
+    expect(within(section('Events')).getByRole('textbox', { name: 'New note' })).toHaveValue('')
+  })
 
-      expect(within(section('Events')).getAllByText('Early')).toHaveLength(1)
-      expect(within(section('Events')).getByText('Trip')).toBeInTheDocument()
+  it('Cancel closes the add row and drops its draft', async () => {
+    await renderLoaded()
+    openAdd('Events')
+    fireEvent.change(screen.getByRole('textbox', { name: 'New note' }), {
+      target: { value: 'never mind' },
     })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('textbox', { name: 'New note' })).toBeNull()
+    openAdd('Events')
+    expect(screen.getByRole('textbox', { name: 'New note' })).toHaveValue('')
+  })
 
-    it('keeps the note when the load does not include it yet', async () => {
-      const { finishLoad, finishAdd } = renderWithPendingRequests()
-      addNote('Early')
-      await finishAdd()
-      await finishLoad([trip])
-
-      expect(await within(section('Events')).findByText('Early')).toBeInTheDocument()
-      expect(within(section('Events')).getByText('Trip')).toBeInTheDocument()
+  it('opening a note closes an open add row and keeps its draft', async () => {
+    await renderLoaded()
+    openAdd('Learned')
+    fireEvent.change(screen.getByRole('textbox', { name: 'New note' }), {
+      target: { value: 'later' },
     })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit "Trip"' }))
+    expect(screen.queryByRole('textbox', { name: 'New note' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('Trip')
+    openAdd('Learned')
+    expect(screen.getByRole('textbox', { name: 'New note' })).toHaveValue('later')
   })
 
   it('shows an error when adding fails', async () => {
@@ -294,23 +319,11 @@ describe('MonthPage', () => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
 
-    it('places the toast above the Composer it measured', async () => {
-      installFakeResizeObserver()
-      setFormHeight(208)
-      await renderLoaded()
-      fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip"' }))
-      const toast = screen.getByRole('status')
-      expect(toast.style.getPropertyValue('--composer-height')).toBe('208px')
-      expect(toast.className).toContain(
-        'bottom-[calc(var(--composer-height)+0.5rem+var(--keyboard-inset))]'
-      )
-    })
-
     it('lifts the Undo toast above the on-screen keyboard', async () => {
       mockKeyboardInset.mockReturnValue(300)
       await renderLoaded()
       fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip"' }))
-      expect(screen.getByRole('status').style.getPropertyValue('--keyboard-inset')).toBe('300px')
+      expect(screen.getByRole('status').style.bottom).toBe('300px')
     })
 
     it('Undo puts the row back in place and never deletes', async () => {
@@ -364,18 +377,6 @@ describe('MonthPage', () => {
       expect(within(section('Events')).getByText('Trip')).toBeInTheDocument()
       expect(screen.getByRole('alert')).toHaveTextContent('Could not delete: API error: 500')
     })
-  })
-
-  it('pads the list so the last note can scroll above the Composer', async () => {
-    installFakeResizeObserver()
-    setFormHeight(208)
-    await renderLoaded()
-    expect(screen.getByRole('main').style.paddingBottom).toBe('calc(208px + 4rem)')
-  })
-
-  it('uses the default height before the Composer reports one', async () => {
-    await renderLoaded()
-    expect(screen.getByRole('main').style.paddingBottom).toBe('calc(112px + 4rem)')
   })
 
   it('sends a pending delete before signing out', async () => {
@@ -664,15 +665,14 @@ describe('MonthPage', () => {
       }
     }
 
-    it('tapping a note opens it in the Composer and highlights it', async () => {
+    it('tapping a note opens its editor in place of the row', async () => {
       await renderLoaded()
       openEdit('Trip')
-      expect(screen.getByText('Editing')).toBeInTheDocument()
-      expect(editBox()).toHaveValue('Trip')
-      expect(screen.getByRole('button', { name: 'Edit "Trip"' }).closest('li')).toHaveAttribute(
-        'aria-current',
-        'true'
+      expect(within(section('Events')).getByRole('textbox', { name: 'Edit note' })).toHaveValue(
+        'Trip'
       )
+      expect(screen.queryByRole('button', { name: 'Edit "Trip"' })).toBeNull()
+      expect(within(section('Events')).getAllByRole('listitem')[0]).toContainElement(editBox())
     })
 
     it('saving a text and type change updates the row in place', async () => {
@@ -689,7 +689,7 @@ describe('MonthPage', () => {
       })
       expect(within(section('Learned')).getByText('Trip!')).toBeInTheDocument()
       expect(within(section('Events')).queryByText('Trip')).not.toBeInTheDocument()
-      expect(screen.getByRole('textbox', { name: 'New note' })).toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Edit note' })).toBeNull()
 
       await update.resolve({ ...tripEdited, type: 'learn' })
       expect(within(section('Learned')).getByText('Trip!')).toBeInTheDocument()
@@ -711,7 +711,8 @@ describe('MonthPage', () => {
       openEdit('Trip')
       save()
       expect(mockApi.updateNote).not.toHaveBeenCalled()
-      expect(screen.getByRole('textbox', { name: 'New note' })).toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Edit note' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Edit "Trip"' })).toBeInTheDocument()
     })
 
     it('moving shows the notice and removes the row', async () => {
@@ -816,13 +817,13 @@ describe('MonthPage', () => {
       expect(screen.getByText('Trip (Muse)')).toBeInTheDocument()
     })
 
-    it('tapping the open note again after a refresh keeps what it opened with', async () => {
+    it('the open editor keeps what it opened with after a refresh', async () => {
       await renderLoaded()
       openEdit('Trip')
       const review = deferReview()
       pull(200)
       await review.resolve([{ ...trip, text: 'Trip (Muse)' }, firestore, run])
-      openEdit('Trip (Muse)')
+      expect(editBox()).toHaveValue('Trip')
       save()
 
       expect(mockApi.updateNote).not.toHaveBeenCalled()
@@ -933,12 +934,46 @@ describe('MonthPage', () => {
       }
     )
 
-    it('deleting the note being edited ends edit mode', async () => {
+    it("Cancel and Escape return focus to the note's Edit button", async () => {
       await renderLoaded()
       openEdit('Trip')
-      fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip"' }))
-      expect(screen.queryByText('Editing')).not.toBeInTheDocument()
-      expect(screen.getByRole('textbox', { name: 'New note' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.getByRole('button', { name: 'Edit "Trip"' })).toHaveFocus()
+
+      openEdit('Run')
+      fireEvent.keyDown(editBox(), { key: 'Escape' })
+      expect(screen.getByRole('button', { name: 'Edit "Run"' })).toHaveFocus()
+    })
+
+    it('saving focuses the add row of the section the note lands in', async () => {
+      await renderLoaded()
+      mockApi.updateNote.mockReturnValue(new Promise(() => {}))
+      openEdit('Trip')
+      fireEvent.click(screen.getByRole('button', { name: 'next' }))
+      save()
+      expect(
+        within(section('Next steps')).getByRole('button', { name: 'Add next step' })
+      ).toHaveFocus()
+
+      openEdit('Run')
+      setMonth('2026-12')
+      save()
+      expect(within(section('Events')).getByRole('button', { name: 'Add event' })).toHaveFocus()
+    })
+
+    it('saving nothing changed returns focus to the note', async () => {
+      await renderLoaded()
+      openEdit('Trip')
+      save()
+      expect(screen.getByRole('button', { name: 'Edit "Trip"' })).toHaveFocus()
+    })
+
+    it('offers no Delete for the note being edited until the editor closes', async () => {
+      await renderLoaded()
+      openEdit('Trip')
+      expect(screen.queryByRole('button', { name: 'Delete "Trip"' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.getByRole('button', { name: 'Delete "Trip"' })).toBeInTheDocument()
     })
 
     it('deleting another note keeps edit mode', async () => {
@@ -948,18 +983,6 @@ describe('MonthPage', () => {
       expect(editBox()).toHaveValue('Trip')
     })
 
-    it('lifts the toast above the taller Composer while editing', async () => {
-      installFakeResizeObserver()
-      setFormHeight(112)
-      await renderLoaded()
-      fireEvent.click(screen.getByRole('button', { name: 'Delete "Run"' }))
-      expect(screen.getByRole('status').style.getPropertyValue('--composer-height')).toBe('112px')
-      openEdit('Trip')
-      setFormHeight(144)
-      triggerResize()
-      expect(screen.getByRole('status').style.getPropertyValue('--composer-height')).toBe('144px')
-    })
-
     it('saves an old one-line note with a new line break', async () => {
       await renderLoaded()
       mockApi.updateNote.mockResolvedValue({ ...trip, text: 'Trip\nday 1' })
@@ -967,7 +990,7 @@ describe('MonthPage', () => {
       setText('Trip\nday 1')
       save()
       expect(mockApi.updateNote).toHaveBeenCalledWith(november, 'n1', { text: 'Trip\nday 1' })
-      await waitFor(() => expect(screen.queryByText('Editing')).not.toBeInTheDocument())
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit note' })).toBeNull())
     })
 
     it("a note can't be deleted while its save is in flight", async () => {
@@ -1009,7 +1032,7 @@ describe('MonthPage', () => {
       fireEvent.touchMove(row, at(100, 250))
       fireEvent.touchEnd(row)
       openEdit('Trip')
-      expect(screen.queryByText('Editing')).not.toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Edit note' })).toBeNull()
     })
 
     it('pull to refresh still works while editing', async () => {
@@ -1164,6 +1187,7 @@ describe('MonthPage', () => {
         source: 'app',
         createdAt: '2026-11-09T00:00:00.000Z',
       })
+      openAdd('Events')
       fireEvent.click(screen.getByRole('button', { name: 'Outing' }))
       addNote('Zoo')
       expect(mockApi.addNote).toHaveBeenCalledWith(november, {

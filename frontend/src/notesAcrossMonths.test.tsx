@@ -192,6 +192,7 @@ describe('notes across months', () => {
     const swim: Note = { ...trip, id: 'n3', text: 'Swim', createdAt: '2026-11-03T00:00:00.000Z' }
     render(<App />)
     await openMonth('November 2026')
+    fireEvent.click(screen.getByRole('button', { name: 'Add event' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'New note' }), {
       target: { value: 'Swim' },
     })

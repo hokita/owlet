@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
+import { addNote, noteSection, openAddRow } from '../fixtures/notes'
 
 const run = Date.now()
 
@@ -16,12 +17,8 @@ test('adds notes of each type and deletes one', async ({ page }) => {
   await page.goto('/2001/2')
   await expect(page.getByRole('heading', { name: 'February 2001' })).toBeVisible()
 
-  const input = page.getByRole('textbox', { name: 'New note' })
-  for (const type of ['event', 'learn', 'next']) {
-    await page.getByRole('button', { name: type, exact: true }).click()
-    await input.fill(`${type} ${run}`)
-    await page.getByRole('button', { name: 'Add note' }).click()
-    await expect(page.getByText(`${type} ${run}`)).toBeVisible()
+  for (const type of ['event', 'learn', 'next'] as const) {
+    await addNote(page, type, `${type} ${run}`)
   }
 
   await expect(page.getByRole('region', { name: 'Events' })).toContainText(`event ${run}`)
@@ -42,10 +39,7 @@ test('adds notes of each type and deletes one', async ({ page }) => {
 test('Undo keeps the note', async ({ page }) => {
   await signIn(page)
   await page.goto('/2001/3')
-  const input = page.getByRole('textbox', { name: 'New note' })
-  await input.fill(`keep ${run}`)
-  await page.getByRole('button', { name: 'Add note' }).click()
-  await expect(page.getByText(`keep ${run}`)).toBeVisible()
+  await addNote(page, 'event', `keep ${run}`)
 
   await page.getByRole('button', { name: `Delete "keep ${run}"` }).click()
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -60,9 +54,7 @@ test.describe('at iPhone width', () => {
     await signIn(page)
     await page.goto('/2001/5')
     const text = `https://example.com/${'a'.repeat(120)}?run=${run}`
-    const input = page.getByRole('textbox', { name: 'New note' })
-    await input.fill(text)
-    await page.getByRole('button', { name: 'Add note' }).click()
+    await addNote(page, 'event', text)
 
     const textEl = page.getByText(text)
     await expect(textEl).toBeVisible()
@@ -84,10 +76,7 @@ test.describe('on a touch-only phone', () => {
     await page.goto('/2001/4')
     expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true)
 
-    const input = page.getByRole('textbox', { name: 'New note' })
-    await input.fill(`touch ${run}`)
-    await page.getByRole('button', { name: 'Add note' }).click()
-    await expect(page.getByText(`touch ${run}`)).toBeVisible()
+    await addNote(page, 'event', `touch ${run}`)
 
     const deleteButton = page.getByRole('button', { name: `Delete "touch ${run}"` })
     await expect(deleteButton).toHaveCount(1)
@@ -95,6 +84,28 @@ test.describe('on a touch-only phone', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByRole('status')).toContainText('Deleted')
   })
+})
+
+test('each section adds to itself and keeps its add row open for the next note', async ({
+  page,
+}) => {
+  await signIn(page)
+  await page.goto('/2001/6')
+  await expect(page.getByRole('heading', { name: 'June 2001' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'New note' })).toHaveCount(0)
+
+  await addNote(page, 'learn', `first ${run}`)
+  const input = noteSection(page, 'learn').getByRole('textbox', { name: 'New note' })
+  await expect(input).toHaveValue('')
+  await expect(input).toBeFocused()
+
+  await openAddRow(page, 'next')
+  await expect(page.getByRole('textbox', { name: 'New note' })).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('textbox', { name: 'New note' })).toHaveCount(0)
+  await expect(
+    noteSection(page, 'next').getByRole('button', { name: 'Add next step' })
+  ).toBeVisible()
 })
 
 test('moves between months with the arrows and the back button', async ({ page }) => {
