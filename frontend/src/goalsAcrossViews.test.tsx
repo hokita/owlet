@@ -47,8 +47,13 @@ async function openMonth(heading: string) {
   await screen.findByRole('region', { name: 'Events' })
 }
 
-async function next(heading: string) {
-  fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+async function openGoalsTab(year: number) {
+  fireEvent.click(screen.getByRole('link', { name: `${year} goals` }))
+  await screen.findByRole('region', { name: `${year} goals` })
+}
+
+async function openMonthTab(name: string, heading: string) {
+  fireEvent.click(screen.getByRole('link', { name }))
   await openMonth(heading)
 }
 
@@ -68,15 +73,17 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('goals across months', () => {
-  it('keeps a goal deleted in one month hidden in the next month of the year', async () => {
+describe('goals across tabs and years', () => {
+  it('keeps a goal deleted on the goals tab hidden after a visit to the month', async () => {
     let finishDelete: () => void = () => {}
     mockApi.deleteGoal.mockReturnValue(new Promise<void>((r) => (finishDelete = r)))
     render(<App />)
     await openMonth('November 2026')
+    await openGoalsTab(2026)
     fireEvent.click(await screen.findByRole('button', { name: 'Delete goal "Run"' }))
 
-    await next('December 2026')
+    await openMonthTab('November', 'November 2026')
+    await openGoalsTab(2026)
     await waitFor(() => expect(mockApi.getGoals).toHaveBeenCalledTimes(2))
     await act(async () => {})
     expect(goalTexts(2026)).toEqual(['Read'])
@@ -86,29 +93,33 @@ describe('goals across months', () => {
     expect(goalTexts(2026)).toEqual(['Read'])
   })
 
-  it('keeps the undo for a goal deleted in another month of the year', async () => {
+  it('keeps the undo for a goal deleted before a visit to the month', async () => {
     render(<App />)
     await openMonth('November 2026')
+    await openGoalsTab(2026)
     fireEvent.click(await screen.findByRole('button', { name: 'Delete goal "Run"' }))
 
-    await next('December 2026')
+    await openMonthTab('November', 'November 2026')
+    await openGoalsTab(2026)
     fireEvent.click(within(goals(2026)).getByRole('button', { name: 'Undo' }))
     expect(goalTexts(2026)).toEqual(['Run', 'Read'])
     expect(mockApi.deleteGoal).not.toHaveBeenCalled()
   })
 
-  it('keeps an edit saved in one month in the next month of the year', async () => {
+  it('keeps an edit still saving after a visit to the month', async () => {
     let finishSave: (goal: Goal) => void = () => {}
     mockApi.updateGoal.mockReturnValue(new Promise((r) => (finishSave = r)))
     render(<App />)
     await openMonth('November 2026')
+    await openGoalsTab(2026)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit goal "Run"' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Goal text' }), {
       target: { value: 'Run more' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    await next('December 2026')
+    await openMonthTab('November', 'November 2026')
+    await openGoalsTab(2026)
     await waitFor(() => expect(mockApi.getGoals).toHaveBeenCalledTimes(2))
     await act(async () => {})
     expect(goalTexts(2026)).toEqual(['Run more', 'Read'])
@@ -123,10 +134,11 @@ describe('goals across months', () => {
     window.history.replaceState(null, '', '/2026/12')
     render(<App />)
     await openMonth('December 2026')
+    await openGoalsTab(2026)
     fireEvent.click(await screen.findByRole('button', { name: 'Delete goal "Run"' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Plan 2027 goals' }))
-    await openMonth('January 2027')
+    await screen.findByRole('region', { name: '2027 goals' })
     await act(async () => vi.advanceTimersByTime(5000))
     expect(mockApi.deleteGoal).toHaveBeenCalledWith(2026, 'g1')
     expect(mockApi.deleteGoal).toHaveBeenCalledTimes(1)
@@ -138,10 +150,12 @@ describe('goals across months', () => {
     window.history.replaceState(null, '', '/2026/12')
     render(<App />)
     await openMonth('December 2026')
+    await openGoalsTab(2026)
     fireEvent.click(await screen.findByRole('button', { name: 'Delete goal "Run"' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Plan 2027 goals' }))
-    await openMonth('January 2027')
+    await screen.findByRole('region', { name: '2027 goals' })
+    await openMonthTab('December 2026', 'December 2026')
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
 
     await waitFor(() => expect(mockApi.deleteGoal).toHaveBeenCalledWith(2026, 'g1'))

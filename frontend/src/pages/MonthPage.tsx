@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { signOut } from 'firebase/auth'
 import { auth } from '../firebase'
 import type { NoteUpdate } from '../api'
@@ -9,19 +8,20 @@ import type { YearMonth } from '../month'
 import type { Note, NoteKind, NoteType } from '../notes'
 import Composer from '../components/Composer'
 import NoteRow from '../components/NoteRow'
-import GoalsPanel from '../components/GoalsPanel'
 import ListSkeleton from '../components/ListSkeleton'
+import PageHeader from '../components/PageHeader'
+import PullIndicator from '../components/PullIndicator'
+import ViewTabs from '../components/ViewTabs'
 import { useGoalStores } from '../goalStoresContext'
 import { useNoteStores } from '../noteStoresContext'
 import { useKeyboardInset } from '../useKeyboardInset'
 import { usePullToRefresh } from '../usePullToRefresh'
 import { useRefreshOnReturn } from '../useRefreshOnReturn'
+import { useManualRefresh } from '../useManualRefresh'
 
 const NOTICE_MS = 5000
 
 const AUTO_REFRESH_MIN_MS = 30_000
-
-const REFRESHING_HEIGHT = 48
 
 const DEFAULT_COMPOSER_HEIGHT = 112
 
@@ -34,9 +34,10 @@ const SECTIONS: { type: NoteType; title: string }[] = [
 interface MonthPageProps {
   month: YearMonth
   onNavigate: (month: YearMonth) => void
+  onOpenGoals: () => void
 }
 
-export default function MonthPage({ month, onNavigate }: MonthPageProps) {
+export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageProps) {
   const noteStores = useNoteStores()
   const [store] = useState(() => noteStores.get(month))
   const { notes, loaded, loadError, refreshError, error, pendingDelete, savingIds } =
@@ -46,8 +47,6 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keyboardInset = useKeyboardInset()
   const [composerHeight, setComposerHeight] = useState(DEFAULT_COMPOSER_HEIGHT)
-  const [refreshing, setRefreshing] = useState(false)
-  const inFlight = useRef(false)
   const lastLoadStartedAt = useRef(0)
   const mounted = useRef(true)
   const mainRef = useRef<HTMLElement>(null)
@@ -69,17 +68,10 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
     }
   }, [store])
 
-  function refresh() {
-    if (inFlight.current) return
-    inFlight.current = true
-    void goalStores.get(month.year).refresh()
+  const { refreshing, refresh } = useManualRefresh(() => {
     lastLoadStartedAt.current = Date.now()
-    setRefreshing(true)
-    void store.refresh().finally(() => {
-      inFlight.current = false
-      if (mounted.current) setRefreshing(false)
-    })
-  }
+    return store.refresh()
+  })
 
   useRefreshOnReturn(() => {
     if (!loaded || Date.now() - lastLoadStartedAt.current < AUTO_REFRESH_MIN_MS) return
@@ -132,54 +124,22 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
 
   return (
     <div className="min-h-dvh bg-gray-50 text-gray-900">
-      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-2">
-          <button
-            type="button"
-            aria-label="Previous month"
-            onClick={() => onNavigate(shiftMonth(month, -1))}
-            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-gray-600"
-          >
-            <ChevronLeft aria-hidden="true" className="size-5" />
-          </button>
-          <h1 className="m-0 text-lg font-semibold">{formatMonth(month)}</h1>
-          <button
-            type="button"
-            aria-label="Next month"
-            onClick={() => onNavigate(shiftMonth(month, 1))}
-            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-gray-600"
-          >
-            <ChevronRight aria-hidden="true" className="size-5" />
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title={formatMonth(month)}
+        previousLabel="Previous month"
+        nextLabel="Next month"
+        onPrevious={() => onNavigate(shiftMonth(month, -1))}
+        onNext={() => onNavigate(shiftMonth(month, 1))}
+      >
+        <ViewTabs month={month} goalsYear={month.year} active="month" onSwitch={onOpenGoals} />
+      </PageHeader>
 
       <main
         ref={mainRef}
         className="mx-auto max-w-2xl px-4 pt-4"
         style={{ paddingBottom: `calc(${composerHeight}px + 4rem)` }}
       >
-        <div
-          aria-live="polite"
-          style={{ height: pull.state === 'refreshing' ? REFRESHING_HEIGHT : pull.distance }}
-          className={`flex items-center justify-center gap-2 overflow-hidden text-sm text-gray-500 ${
-            pull.state === 'pulling' || pull.state === 'armed'
-              ? ''
-              : 'transition-[height] duration-200 motion-reduce:transition-none'
-          }`}
-        >
-          {pull.state === 'pulling' && 'Pull to refresh'}
-          {pull.state === 'armed' && 'Release to refresh'}
-          {pull.state === 'refreshing' && (
-            <>
-              <span
-                aria-hidden="true"
-                className="size-4 animate-spin rounded-full motion-reduce:animate-none border-2 border-gray-300 border-t-gray-600"
-              />
-              Refreshing…
-            </>
-          )}
-        </div>
+        <PullIndicator distance={pull.distance} state={pull.state} />
 
         {loadError && (
           <div
@@ -208,20 +168,6 @@ export default function MonthPage({ month, onNavigate }: MonthPageProps) {
             {error}
           </p>
         )}
-
-        <div className="mb-6">
-          <GoalsPanel year={month.year} />
-          {month.month === 12 && (
-            <button
-              type="button"
-              onClick={() => onNavigate({ year: month.year + 1, month: 1 })}
-              className="flex min-h-11 cursor-pointer items-center gap-1 text-sm font-medium text-blue-600"
-            >
-              Plan {month.year + 1} goals
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </button>
-          )}
-        </div>
 
         {!loaded
           ? !loadError && <ListSkeleton label="Loading notes" lists={SECTIONS.length} headings />
