@@ -2,10 +2,13 @@ import { describe, it, expect } from 'vitest'
 import {
   currentMonth,
   formatMonth,
+  formatMonthName,
+  goalsPath,
   formatShortMonth,
   MONTH_INPUT_MAX,
   MONTH_INPUT_MIN,
   monthPath,
+  parseGoalsPath,
   parseMonthInput,
   parseMonthPath,
   sameMonth,
@@ -97,5 +100,34 @@ describe('sameMonth', () => {
     expect(sameMonth({ year: 2026, month: 12 }, { year: 2026, month: 12 })).toBe(true)
     expect(sameMonth({ year: 2026, month: 12 }, { year: 2026, month: 11 })).toBe(false)
     expect(sameMonth({ year: 2026, month: 12 }, { year: 2025, month: 12 })).toBe(false)
+  })
+})
+
+describe('parseGoalsPath', () => {
+  it.each([
+    ['/2026/goals', 2026],
+    ['/2026/goals/', 2026],
+    ['/2100/goals', 2100],
+  ])('parses %s', (path, expected) => {
+    expect(parseGoalsPath(path)).toBe(expected)
+  })
+
+  it.each(['/', '/2026', '/2026/12', '/1999/goals', '/2101/goals', '/2026/goals/x', '/26/goals'])(
+    'returns null for %s',
+    (path) => {
+      expect(parseGoalsPath(path)).toBeNull()
+    }
+  )
+})
+
+describe('goalsPath', () => {
+  it('builds /YYYY/goals', () => {
+    expect(goalsPath(2026)).toBe('/2026/goals')
+  })
+})
+
+describe('formatMonthName', () => {
+  it('names the month without the year', () => {
+    expect(formatMonthName({ year: 2026, month: 12 })).toBe('December')
   })
 })

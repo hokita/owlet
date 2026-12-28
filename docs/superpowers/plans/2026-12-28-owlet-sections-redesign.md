@@ -92,7 +92,7 @@ Branch `feat/redesign-icons`. This PR also adds this plan.
 **Interfaces:**
 
 - Produces: `goalsPath(year: number): string` returns `/${year}/goals`. `parseGoalsPath(pathname: string): number | null` accepts `/2026/goals` and `/2026/goals/` within 2000–2100 and returns `null` otherwise.
-- Produces: `App` holds `view: { tab: 'month'; month: YearMonth } | { tab: 'goals'; year: number; from: YearMonth }`. `from` is the month the user came from; the month tab returns to it.
+- Produces: `App` keeps its month state (`pinned ?? today`) and adds `goalsYear: number | null`. The goals tab gets that month as `from`, and the month tab returns to it. After a reload on `/:year/goals`, `from` is the current month.
 
 - [ ] Tests first: `month.test.ts` covers `parseGoalsPath` (valid, trailing slash, out of range, `/2026/13`), and `App.test.tsx` covers these four behaviors: `/2026/goals` opens the goals tab; the month tab pushes `/:year/:month`; back from goals returns to the month; a reload on `/2026/goals` stays on goals.
 - [ ] Implement with `history.pushState` and the existing `popstate` handler. `/` keeps meaning "current month".
@@ -105,12 +105,16 @@ Branch `feat/redesign-icons`. This PR also adds this plan.
 - Create: `frontend/src/pages/GoalsPage.tsx` (header with year arrows, title `<n> goals for <year>`, GoalsPanel body, "Plan <year+1> goals" button)
 - Modify: `frontend/src/components/GoalsPanel.tsx`: drop the collapse toggle and its localStorage key `owlet.goalsCollapsed` (the tab replaces it), drop the `·` glyph, add-row copy `Add a <year> goal`
 - Modify: `frontend/src/pages/MonthPage.tsx:212-224`: remove GoalsPanel and "Plan next year" from the month screen
-- Tests: `GoalsPanel.test.tsx`, new `GoalsPage.test.tsx`, `MonthPage.test.tsx`, `goalsAcrossMonths.test.tsx`; e2e `goals.spec.ts`, `goals-mcp.spec.ts` (open `/2003/goals` instead of `/2003/1`)
+- Create: `components/PageHeader.tsx`, `components/PullIndicator.tsx`, `useManualRefresh.ts`, moved out of MonthPage so both screens share them
+- Tests: `GoalsPanel.test.tsx`, new `GoalsPage.test.tsx`, `MonthPage.test.tsx`, `goalsAcrossMonths.test.tsx` renamed `goalsAcrossViews.test.tsx`; e2e `goals.spec.ts`, `reduced-motion.spec.ts` (`goals-mcp.spec.ts` has no UI step)
 
 **Decisions:**
 
 - Goals screen header shows `<year>` with Previous year and Next year buttons (44px), which push `/:year/goals`.
-- "Plan <year+1> goals" shows on the goals tab when `from.month === 12`. This is the same rule main uses on the month screen (`MonthPage.tsx:214`). It is a secondary `Button` with a `ChevronRight` icon, as in the mock.
+- "Plan <year+1> goals" shows on the goals tab when `from` is December of the year shown. That matches main's rule, which showed it on December month screens, and keeps it off once you are on next year's goals. It is a secondary `Button` with a `ChevronRight` icon, as in the mock.
+- The month tab reads the month name ("December"). When the goals year differs from `from`'s year it reads the month and year ("December 2026").
+- The goals section keeps the accessible name `<year> goals`. Its visible heading states the count: `<n> goals for <year>`, `1 goal for <year>`, or `No goals for <year> yet`.
+- Sign out stays on the month screen only.
 - Pull to refresh on the goals screen refreshes that year's goals.
 - Loading, empty and error states move with GoalsPanel unchanged (#49).
 

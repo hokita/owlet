@@ -4,12 +4,12 @@ import { callGoalTool } from '../fixtures/mcp'
 
 const run = Date.now()
 
-test('adds, edits, undoes a delete and deletes a goal on the month screen', async ({ page }) => {
+test('adds, edits, undoes a delete and deletes a goal on the goals tab', async ({ page }) => {
   await signIn(page)
-  await page.goto('/2003/1')
+  await page.goto('/2003/goals')
   const goals = page.getByRole('region', { name: '2003 goals' })
 
-  await goals.getByRole('button', { name: 'Add a goal for 2003' }).click()
+  await goals.getByRole('button', { name: 'Add a 2003 goal' }).click()
   await goals.getByRole('textbox', { name: 'New goal' }).fill(`Half marathon ${run}`)
   await goals.getByRole('button', { name: 'Add goal' }).click()
   await expect(
@@ -38,30 +38,40 @@ test('adds, edits, undoes a delete and deletes a goal on the month screen', asyn
   await goals.getByRole('button', { name: `Delete goal "Full marathon ${run}"` }).click()
   expect((await deleted).status()).toBe(204)
   await page.reload()
-  await expect(goals.getByRole('button', { name: 'Hide' })).toBeVisible()
+  await expect(goals.getByRole('button', { name: 'Add a 2003 goal' })).toBeVisible()
   await expect(row).toHaveCount(0)
 })
 
-test('December links to planning next year, and each year shows only its goals', async ({
+test('the goals tab opens from a month, plans next year in December, and goes back', async ({
   page,
 }) => {
   await signIn(page)
-  await page.goto('/2003/1')
+  await page.goto('/2003/goals')
   const goals2003 = page.getByRole('region', { name: '2003 goals' })
-  await goals2003.getByRole('button', { name: 'Add a goal for 2003' }).click()
+  await goals2003.getByRole('button', { name: 'Add a 2003 goal' }).click()
   await goals2003.getByRole('textbox', { name: 'New goal' }).fill(`Plan ahead ${run}`)
   await goals2003.getByRole('button', { name: 'Add goal' }).click()
   await expect(goals2003.getByText(`Plan ahead ${run}`)).toBeVisible()
 
   await page.goto('/2002/12')
+  await expect(page.getByRole('region', { name: '2002 goals' })).toHaveCount(0)
+  await page.getByRole('link', { name: '2002 goals' }).click()
+  await expect(page).toHaveURL('/2002/goals')
+  await expect(page.getByRole('heading', { name: '2002', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: '2002 goals' })).toBeVisible()
   await expect(page.getByText(`Plan ahead ${run}`)).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Plan 2003 goals' }).click()
-  await expect(page).toHaveURL('/2003/1')
-  await expect(page.getByRole('heading', { name: 'January 2003' })).toBeVisible()
+  await expect(page).toHaveURL('/2003/goals')
   await expect(goals2003.getByText(`Plan ahead ${run}`)).toBeVisible()
 
+  await page.goBack()
+  await expect(page).toHaveURL('/2002/goals')
+  await page.getByRole('link', { name: 'December' }).click()
+  await expect(page).toHaveURL('/2002/12')
+  await expect(page.getByRole('heading', { name: 'December 2002' })).toBeVisible()
+
+  await page.goto('/2003/goals')
   const deleted = page.waitForResponse((res) => res.request().method() === 'DELETE')
   await goals2003.getByRole('button', { name: `Delete goal "Plan ahead ${run}"` }).click()
   expect((await deleted).status()).toBe(204)
@@ -75,7 +85,7 @@ test('a goal Muse adds shows with the agent badge', async ({ page, request }) =>
   expect(added.status).toBe('created')
 
   await signIn(page)
-  await page.goto('/2003/1')
+  await page.goto('/2003/goals')
   const goals = page.getByRole('region', { name: '2003 goals' })
   const row = goals.getByRole('listitem').filter({ hasText: `Read 24 books ${run}` })
   await expect(row.getByRole('img', { name: 'Added by an agent' })).toBeVisible()

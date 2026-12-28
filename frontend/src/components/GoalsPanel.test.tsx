@@ -49,9 +49,9 @@ afterEach(() => {
 })
 
 describe('GoalsPanel', () => {
-  it('shows the year heading and the goals in order', async () => {
+  it('states how many goals the year has and lists them in order', async () => {
     await renderLoaded()
-    expect(screen.getByRole('heading', { name: '2027 goals' })).toHaveTextContent(/^2027 goals$/)
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^2 goals for 2027$/)
     expect(rows()).toEqual(['Run', 'Read 24 books'])
     expect(mockApi.getGoals).toHaveBeenCalledWith(2027)
   })
@@ -70,10 +70,27 @@ describe('GoalsPanel', () => {
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
   })
 
-  it('says when the year has no goals', async () => {
+  it('counts a single goal in the singular', async () => {
+    await renderLoaded([run])
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^1 goal for 2027$/)
+  })
+
+  it('names the year in the heading while the goals load', () => {
+    mockApi.getGoals.mockReturnValue(new Promise(() => {}))
+    render(<GoalsPanel year={2027} />, { wrapper: GoalsProvider })
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^2027 goals$/)
+  })
+
+  it('says when the year has no goals, once, in the heading', async () => {
     await renderLoaded([])
-    expect(screen.getByText('No goals for 2027 yet')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add a goal for 2027' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^No goals for 2027 yet$/)
+    expect(screen.getAllByText('No goals for 2027 yet')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Add a 2027 goal' })).toBeInTheDocument()
+  })
+
+  it('has no Hide or Show control', async () => {
+    await renderLoaded()
+    expect(screen.queryByRole('button', { name: /^(Hide|Show)$/ })).toBeNull()
   })
 
   it('shows a load error with Retry', async () => {
@@ -87,7 +104,7 @@ describe('GoalsPanel', () => {
 
   describe('adding', () => {
     function openAdd() {
-      fireEvent.click(screen.getByRole('button', { name: 'Add a goal for 2027' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Add a 2027 goal' }))
       return screen.getByRole('textbox', { name: 'New goal' })
     }
 
@@ -282,55 +299,6 @@ describe('GoalsPanel', () => {
       fireEvent.touchMove(content, { touches: [{ clientX: 150, clientY: 12 }] })
       fireEvent.touchEnd(content)
       expect(rows()).toEqual(['Read 24 books'])
-    })
-  })
-
-  describe('collapsing', () => {
-    it('hides the goals, shows a count and remembers it', async () => {
-      await renderLoaded()
-      fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
-      expect(rows()).toEqual([])
-      expect(within(panel()).getByText('2 ·')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Show' })).toHaveAttribute('aria-expanded', 'false')
-      expect(localStorage.getItem('owlet.goalsCollapsed')).toBe('1')
-    })
-
-    it('keeps typed text in open editors across Hide and Show', async () => {
-      await renderLoaded()
-      fireEvent.click(screen.getByRole('button', { name: 'Add a goal for 2027' }))
-      fireEvent.change(screen.getByRole('textbox', { name: 'New goal' }), {
-        target: { value: 'Learn to swim' },
-      })
-      fireEvent.click(screen.getByRole('button', { name: 'Edit goal "Run"' }))
-      fireEvent.change(screen.getByRole('textbox', { name: 'Goal text' }), {
-        target: { value: 'Run more' },
-      })
-      fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
-      expect(screen.queryByRole('textbox', { name: 'New goal' })).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: 'Show' }))
-      expect(screen.getByRole('textbox', { name: 'New goal' })).toHaveValue('Learn to swim')
-      expect(screen.getByRole('textbox', { name: 'Goal text' })).toHaveValue('Run more')
-    })
-
-    it('starts collapsed when remembered', async () => {
-      localStorage.setItem('owlet.goalsCollapsed', '1')
-      await renderLoaded()
-      expect(rows()).toEqual([])
-      fireEvent.click(screen.getByRole('button', { name: 'Show' }))
-      expect(rows()).toEqual(['Run', 'Read 24 books'])
-      expect(localStorage.getItem('owlet.goalsCollapsed')).toBe('0')
-    })
-
-    it('still works when storage is unavailable', async () => {
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new Error('blocked')
-      })
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new Error('blocked')
-      })
-      await renderLoaded()
-      fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
-      expect(rows()).toEqual([])
     })
   })
 })

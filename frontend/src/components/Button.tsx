@@ -17,7 +17,7 @@ export default function Button({ variant, type, ...props }: ButtonProps) {
     <button
       {...props}
       type={type}
-      className={`flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg px-4 text-sm disabled:cursor-default ${VARIANT_CLASSES[variant]}`}
+      className={`flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-4 text-sm disabled:cursor-default ${VARIANT_CLASSES[variant]}`}
     />
   )
 }

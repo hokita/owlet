@@ -15,14 +15,36 @@ vi.mock('./pages/MonthPage', () => ({
   default: ({
     month,
     onNavigate,
+    onOpenGoals,
   }: {
     month: YearMonth
     onNavigate: (month: YearMonth) => void
+    onOpenGoals: () => void
   }) => (
     <div>
       month page {month.year}-{month.month}
       <button onClick={() => onNavigate({ year: 2027, month: 1 })}>go</button>
+      <button onClick={onOpenGoals}>goals</button>
       <input aria-label="draft" />
+    </div>
+  ),
+}))
+vi.mock('./pages/GoalsPage', () => ({
+  default: ({
+    year,
+    from,
+    onOpenMonth,
+    onOpenGoals,
+  }: {
+    year: number
+    from: YearMonth
+    onOpenMonth: () => void
+    onOpenGoals: (year: number) => void
+  }) => (
+    <div>
+      goals page {year} from {from.year}-{from.month}
+      <button onClick={onOpenMonth}>month</button>
+      <button onClick={() => onOpenGoals(year + 1)}>next year</button>
     </div>
   ),
 }))
@@ -169,5 +191,76 @@ describe('App', () => {
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
     expect(screen.getByText('month page 2026-3')).toBeInTheDocument()
+  })
+  describe('goals tab', () => {
+    function popTo(path: string) {
+      act(() => {
+        window.history.replaceState(null, '', path)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+    }
+
+    it('opens the goals of the year in the URL, from the current month', () => {
+      window.history.replaceState(null, '', '/2026/goals')
+      signedIn()
+      render(<App />)
+      expect(screen.getByText('goals page 2026 from 2026-12')).toBeInTheDocument()
+      expect(window.location.pathname).toBe('/2026/goals')
+    })
+
+    it('shows the current month for a goals path out of range', () => {
+      window.history.replaceState(null, '', '/1999/goals')
+      signedIn()
+      render(<App />)
+      expect(screen.getByText('month page 2026-12')).toBeInTheDocument()
+      expect(window.location.pathname).toBe('/')
+    })
+
+    it("pushes /YYYY/goals for the month's year, and the month tab returns to that month", () => {
+      window.history.replaceState(null, '', '/2026/3')
+      signedIn()
+      render(<App />)
+      const before = window.history.length
+      fireEvent.click(screen.getByRole('button', { name: 'goals' }))
+      expect(window.location.pathname).toBe('/2026/goals')
+      expect(window.history.length).toBe(before + 1)
+      expect(screen.getByText('goals page 2026 from 2026-3')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'month' }))
+      expect(window.location.pathname).toBe('/2026/3')
+      expect(screen.getByText('month page 2026-3')).toBeInTheDocument()
+    })
+
+    it('returns to / from the goals tab when the month was the current one', () => {
+      signedIn()
+      render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'goals' }))
+      expect(window.location.pathname).toBe('/2026/goals')
+      fireEvent.click(screen.getByRole('button', { name: 'month' }))
+      expect(window.location.pathname).toBe('/')
+      expect(screen.getByText('month page 2026-12')).toBeInTheDocument()
+    })
+
+    it('moves to another year and keeps the month it came from', () => {
+      window.history.replaceState(null, '', '/2026/3')
+      signedIn()
+      render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'goals' }))
+      fireEvent.click(screen.getByRole('button', { name: 'next year' }))
+      expect(window.location.pathname).toBe('/2027/goals')
+      expect(screen.getByText('goals page 2027 from 2026-3')).toBeInTheDocument()
+    })
+
+    it('follows back and forward between the month and goals tabs', () => {
+      window.history.replaceState(null, '', '/2026/3')
+      signedIn()
+      render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'goals' }))
+      popTo('/2026/3')
+      expect(screen.getByText('month page 2026-3')).toBeInTheDocument()
+      popTo('/2026/goals')
+      expect(screen.getByText('goals page 2026 from 2026-3')).toBeInTheDocument()
+      expect(window.location.pathname).toBe('/2026/goals')
+    })
   })
 })
