@@ -47,16 +47,16 @@ export default function EditNoteForm({ note, month, onSave, onCancel }: EditNote
       <NoteTextField label="Edit note" value={text} onChange={setText} inputRef={inputRef} />
       <ChipGroup label="Type" chips={TYPE_CHIPS} selected={type} onSelect={setType} />
       {type === 'event' && <KindPicker kind={kind} onChange={setKind} />}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <input
-          type="month"
-          aria-label="Month"
-          min={MONTH_INPUT_MIN}
-          max={MONTH_INPUT_MAX}
-          value={monthInput}
-          onChange={(e) => setMonthInput(e.target.value)}
-          className="mr-auto min-h-11 rounded-lg border border-gray-300 bg-white px-2 text-base"
-        />
+      <input
+        type="month"
+        aria-label="Month"
+        min={MONTH_INPUT_MIN}
+        max={MONTH_INPUT_MAX}
+        value={monthInput}
+        onChange={(e) => setMonthInput(e.target.value)}
+        className="min-h-11 self-start rounded-lg border border-gray-300 bg-white px-2 text-base"
+      />
+      <div className="flex justify-end gap-2">
         <Button variant="secondary" type="button" onClick={onCancel}>
           Cancel
         </Button>
