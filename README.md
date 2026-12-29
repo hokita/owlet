@@ -144,14 +144,14 @@ It uses the API token above and accepts nothing else (no Firebase sign-in); a mi
 
 ## Environment variables (frontend)
 
-| Variable                    | Description                                                                                   |
-| --------------------------- | --------------------------------------------------------------------------------------------- |
-| `VITE_FIREBASE_API_KEY`     | Firebase web API key (`fake-api-key` with the emulator)                                       |
-| `VITE_FIREBASE_AUTH_DOMAIN` | Firebase Auth domain                                                                          |
-| `VITE_FIREBASE_PROJECT_ID`  | Firebase project ID (`demo-owlet` for local dev)                                              |
-| `VITE_API_URL`              | Backend origin                                                                                |
-| `VITE_USE_AUTH_EMULATOR`    | `true` to sign in through the local Auth emulator                                             |
-| `VITE_AUTH_EMULATOR_URL`    | Auth emulator URL, required when `VITE_USE_AUTH_EMULATOR` is `true` (`http://localhost:9099`) |
-| `VITE_E2E`                  | E2e mode only: `true` signs in with the e2e email and password instead of the Google popup    |
-| `VITE_E2E_TEST_EMAIL`       | E2e mode only: the e2e user's email                                                           |
-| `VITE_E2E_TEST_PASSWORD`    | E2e mode only: the e2e user's password                                                        |
+| Variable                    | Description                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------- |
+| `VITE_FIREBASE_API_KEY`     | Firebase web API key (`fake-api-key` with the emulator)                                        |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Firebase Auth domain                                                                           |
+| `VITE_FIREBASE_PROJECT_ID`  | Firebase project ID (`demo-owlet` for local dev)                                               |
+| `VITE_API_URL`              | Backend origin                                                                                 |
+| `VITE_USE_AUTH_EMULATOR`    | `true` to sign in through the local Auth emulator                                              |
+| `VITE_AUTH_EMULATOR_URL`    | Auth emulator URL when `VITE_USE_AUTH_EMULATOR` is `true`; defaults to `http://localhost:9099` |
+| `VITE_E2E`                  | E2e mode only: `true` signs in with the e2e email and password instead of the Google popup     |
+| `VITE_E2E_TEST_EMAIL`       | E2e mode only: the e2e user's email                                                            |
+| `VITE_E2E_TEST_PASSWORD`    | E2e mode only: the e2e user's password                                                         |

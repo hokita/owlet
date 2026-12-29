@@ -26,10 +26,15 @@ describe('firebase', () => {
     )
   })
 
-  it('fails to load when the emulator is on and VITE_AUTH_EMULATOR_URL is not set', async () => {
+  it('connects the Auth emulator at http://localhost:9099 when VITE_AUTH_EMULATOR_URL is not set', async () => {
     vi.stubEnv('VITE_USE_AUTH_EMULATOR', 'true')
     vi.stubEnv('VITE_AUTH_EMULATOR_URL', '')
-    await expect(import('./firebase')).rejects.toThrow('VITE_AUTH_EMULATOR_URL is not set')
+    await import('./firebase')
+    expect(mockConnectAuthEmulator).toHaveBeenCalledWith(
+      { name: 'auth' },
+      'http://localhost:9099',
+      { disableWarnings: true }
+    )
   })
 
   it('does not connect the Auth emulator when it is off', async () => {
