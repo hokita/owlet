@@ -76,6 +76,28 @@ describe('listNotes', () => {
 
     expect(notes).toEqual([expect.objectContaining({ id: 'legacy', text: 'old', source: 'app' })])
   })
+
+  it('rejects with the doc id when a stored note has a createdAt that is not a timestamp', async () => {
+    await getFirestore()
+      .doc('reviews/2026-11/notes/bad')
+      .set({ type: 'event', text: 'old', createdAt: '2026-11-01' })
+
+    await expect(listNotes(2026, 11)).rejects.toThrow(/Malformed note bad/)
+  })
+
+  it('leaves out a stored note with no createdAt, as the createdAt order does', async () => {
+    await getFirestore().doc('reviews/2026-11/notes/bad').set({ type: 'event', text: 'old' })
+
+    expect(await listNotes(2026, 11)).toEqual([])
+  })
+})
+
+describe('updateNote on a malformed stored note', () => {
+  it('rejects with the doc id when the note has no createdAt', async () => {
+    await getFirestore().doc('reviews/2026-11/notes/bad').set({ type: 'event', text: 'old' })
+
+    await expect(updateNote(2026, 11, 'bad', { text: 'new' })).rejects.toThrow(/Malformed note bad/)
+  })
 })
 
 describe('deleteNote', () => {

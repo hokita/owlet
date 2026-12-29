@@ -1,13 +1,11 @@
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore'
-import { isNoteKind } from './noteInput'
 import type { NoteUpdate } from './noteInput'
+import { parseStoredNote } from './storedDocs'
 import type { NOTE_KINDS, NOTE_TYPES } from '../domain'
 
 export type NoteType = (typeof NOTE_TYPES)[number]
 
 export type NoteKind = (typeof NOTE_KINDS)[number]
-
-const KIND_RENAMES: ReadonlyMap<unknown, NoteKind> = new Map([['hobby', 'personal']])
 
 export type NoteSource = 'app' | 'api'
 
@@ -30,26 +28,9 @@ export type UpdateNoteResult =
   | { status: 'not-found' }
   | { status: 'kind-needs-event' }
 
-function storedKind(data: FirebaseFirestore.DocumentData): NoteKind | undefined {
-  if (data.type !== 'event') return undefined
-  return isNoteKind(data.kind) ? data.kind : KIND_RENAMES.get(data.kind)
-}
-
-function toNote(id: string, data: FirebaseFirestore.DocumentData): Note {
-  const kind = storedKind(data)
-  return {
-    id,
-    type: data.type as NoteType,
-    text: data.text as string,
-    ...(kind && { kind }),
-    source: data.source === 'api' ? 'api' : 'app',
-    createdAt: (data.createdAt as Timestamp).toDate().toISOString(),
-  }
-}
-
 export async function listNotes(year: number, month: number): Promise<Note[]> {
   const snap = await reviewRef(year, month).collection('notes').orderBy('createdAt', 'asc').get()
-  return snap.docs.map((doc) => toNote(doc.id, doc.data()))
+  return snap.docs.map((doc) => parseStoredNote(doc.id, doc.data()))
 }
 
 export async function addNote(
@@ -115,27 +96,27 @@ export async function updateNote(
 
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(noteRef)
-    if (!snap.exists) return { status: 'not-found' }
-    const stored = snap.data() as FirebaseFirestore.DocumentData
-    const type: NoteType = fields.type ?? stored.type
+    const stored = snap.data()
+    if (stored === undefined) return { status: 'not-found' }
+    const current = parseStoredNote(id, stored)
+    const type: NoteType = fields.type ?? current.type
     if (type !== 'event' && update.kind) return { status: 'kind-needs-event' }
-    const kind =
-      type === 'event' ? (update.kind === undefined ? storedKind(stored) : update.kind) : null
+    const kind = type === 'event' ? (update.kind === undefined ? current.kind : update.kind) : null
     const kindValue = kind ?? undefined
 
     if (!moveTo) {
       const changes: Record<string, unknown> = { ...fields }
       if (kindValue !== stored.kind) changes.kind = kindValue ?? FieldValue.delete()
       if (Object.keys(changes).length > 0) tx.update(noteRef, changes)
-      const note = toNote(id, { ...stored, ...fields, kind: kindValue })
+      const note = parseStoredNote(id, { ...stored, ...fields, kind: kindValue })
       return { status: 'updated', year, month, note }
     }
 
     const target = reviewRef(moveTo.year, moveTo.month)
     const moved = {
       type,
-      text: fields.text ?? stored.text,
-      source: stored.source === 'api' ? 'api' : 'app',
+      text: fields.text ?? current.text,
+      source: current.source,
       createdAt: stored.createdAt,
       ...(kindValue && { kind: kindValue }),
     }
@@ -146,6 +127,11 @@ export async function updateNote(
       { merge: true }
     )
     tx.create(target.collection('notes').doc(id), moved)
-    return { status: 'updated', year: moveTo.year, month: moveTo.month, note: toNote(id, moved) }
+    return {
+      status: 'updated',
+      year: moveTo.year,
+      month: moveTo.month,
+      note: parseStoredNote(id, moved),
+    }
   })
 }
