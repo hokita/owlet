@@ -72,6 +72,347 @@ function textOf(result: Awaited<ReturnType<Client['callTool']>>): string {
 }
 
 describe('owlet MCP server', () => {
+  it('lists the same eight tools with unchanged schemas and annotations', async () => {
+    const { tools } = await (await connect()).listTools()
+    expect(tools).toMatchInlineSnapshot(`
+      [
+        {
+          "annotations": {
+            "readOnlyHint": true,
+          },
+          "description": "List the owner's owlet notes for one month.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "month": {
+                "description": "Month, 1–12",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "year": {
+                "description": "Year, 2000–2100",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "year",
+              "month",
+            ],
+            "type": "object",
+          },
+          "name": "list_notes",
+        },
+        {
+          "annotations": {
+            "destructiveHint": false,
+          },
+          "description": "Add a note to a month in owlet. The text may have several lines.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "kind": {
+                "description": "Optional, events only. Pick the one that fits best:
+      party: drinking parties (飲み会)
+      work: other job events such as meetings and business trips
+      family: events centred on a family member
+      outing: places you go: trips, exhibitions, day outings
+      personal: personal events and hobbies (個人・趣味)
+      dev: development (開発): coding, building or shipping software, at work or personally",
+                "enum": [
+                  "party",
+                  "work",
+                  "family",
+                  "outing",
+                  "personal",
+                  "dev",
+                ],
+                "type": "string",
+              },
+              "month": {
+                "description": "Month, 1–12",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "text": {
+                "description": "1–500 characters; line breaks allowed",
+                "type": "string",
+              },
+              "type": {
+                "description": "event: something that happened; learn: something learned; next: a next step",
+                "enum": [
+                  "event",
+                  "learn",
+                  "next",
+                ],
+                "type": "string",
+              },
+              "year": {
+                "description": "Year, 2000–2100",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "year",
+              "month",
+              "type",
+              "text",
+            ],
+            "type": "object",
+          },
+          "name": "add_note",
+        },
+        {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+          },
+          "description": "Change a note's text, type or month in owlet. Give only the fields to change; moveTo moves the note to another month.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "id": {
+                "description": "The note id from list_notes",
+                "type": "string",
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "party",
+                      "work",
+                      "family",
+                      "outing",
+                      "personal",
+                      "dev",
+                    ],
+                    "type": "string",
+                  },
+                  {
+                    "type": "null",
+                  },
+                ],
+                "description": "Optional, events only. Pick the one that fits best:
+      party: drinking parties (飲み会)
+      work: other job events such as meetings and business trips
+      family: events centred on a family member
+      outing: places you go: trips, exhibitions, day outings
+      personal: personal events and hobbies (個人・趣味)
+      dev: development (開発): coding, building or shipping software, at work or personally
+      null clears it; changing type to learn or next clears it.",
+              },
+              "month": {
+                "description": "Month, 1–12",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "moveTo": {
+                "description": "Month to move the note to",
+                "properties": {
+                  "month": {
+                    "description": "Month, 1–12",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer",
+                  },
+                  "year": {
+                    "description": "Year, 2000–2100",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer",
+                  },
+                },
+                "required": [
+                  "year",
+                  "month",
+                ],
+                "type": "object",
+              },
+              "text": {
+                "description": "1–500 characters; line breaks allowed",
+                "type": "string",
+              },
+              "type": {
+                "description": "event: something that happened; learn: something learned; next: a next step",
+                "enum": [
+                  "event",
+                  "learn",
+                  "next",
+                ],
+                "type": "string",
+              },
+              "year": {
+                "description": "Year, 2000–2100",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "year",
+              "month",
+              "id",
+            ],
+            "type": "object",
+          },
+          "name": "update_note",
+        },
+        {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": true,
+          },
+          "description": "Delete one note from a month in owlet. This cannot be undone.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "id": {
+                "description": "The note id from list_notes",
+                "type": "string",
+              },
+              "month": {
+                "description": "Month, 1–12",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "year": {
+                "description": "Year, 2000–2100",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "year",
+              "month",
+              "id",
+            ],
+            "type": "object",
+          },
+          "name": "delete_note",
+        },
+        {
+          "annotations": {
+            "readOnlyHint": true,
+          },
+          "description": "List the owner's owlet goals for one year, in the order they were added.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "year": {
+                "description": "Year, 2000–2100",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "year",
+            ],
+            "type": "object",
+          },
+          "name": "list_goals",
+        },
+        {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+          },
+          "description": "Add one goal to a year in owlet (at most 20 a year). Adding text the year already has, ignoring case and surrounding space, returns that goal with status "exists" and adds nothing.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "text": {
+                "description": "1–200 characters; one goal per call",
+                "type": "string",
+              },
+              "year": {
+                "description": "Year, 2000–2100",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "year",
+              "text",
+            ],
+            "type": "object",
+          },
+          "name": "add_goal",
+        },
+        {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": true,
+          },
+          "description": "Change a goal's text in owlet.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "id": {
+                "description": "The goal id from list_goals",
+                "type": "string",
+              },
+              "text": {
+                "description": "1–200 characters",
+                "type": "string",
+              },
+              "year": {
+                "description": "Year, 2000–2100",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "year",
+              "id",
+              "text",
+            ],
+            "type": "object",
+          },
+          "name": "update_goal",
+        },
+        {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": true,
+          },
+          "description": "Delete one goal from a year in owlet. This cannot be undone.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "id": {
+                "description": "The goal id from list_goals",
+                "type": "string",
+              },
+              "year": {
+                "description": "Year, 2000–2100",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "year",
+              "id",
+            ],
+            "type": "object",
+          },
+          "name": "delete_goal",
+        },
+      ]
+    `)
+  })
+
   it('lists the eight tools with their annotations', async () => {
     const { tools } = await (await connect()).listTools()
     expect(tools.map((t) => t.name).sort()).toEqual([
