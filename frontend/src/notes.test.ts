@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { KINDS, NOTE_KINDS, applyUpdate, replaceNote } from './notes'
+import { NOTE_KINDS } from './domain'
+import { KINDS, applyUpdate, replaceNote } from './notes'
 import type { Note } from './notes'
 
 const note = (id: string, createdAt: string, extra: Partial<Note> = {}): Note => ({

@@ -1,11 +1,9 @@
-import { NOTE_KINDS, NOTE_TYPES } from './reviews'
+import { MAX_NOTE_TEXT, MAX_YEAR, MIN_YEAR, NOTE_KINDS, NOTE_TYPES } from '../domain'
 import type { NoteKind, NoteType } from './reviews'
-
-const MAX_TEXT_LENGTH = 500
 
 export function parseYear(rawYear: unknown): number | null {
   const year = Number(rawYear)
-  if (!Number.isInteger(year) || year < 2000 || year > 2100) return null
+  if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) return null
   return year
 }
 
@@ -38,7 +36,7 @@ export function normalizeNoteText(value: string): string {
 function parseText(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const text = normalizeNoteText(value)
-  if (!text || text.length > MAX_TEXT_LENGTH) return null
+  if (!text || text.length > MAX_NOTE_TEXT) return null
   return text
 }
 

@@ -2,7 +2,8 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import NoteRow from './NoteRow'
-import { KINDS, NOTE_KINDS } from '../notes'
+import { NOTE_KINDS } from '../domain'
+import { KINDS } from '../notes'
 import type { Note } from '../notes'
 
 const note: Note = {

@@ -4,15 +4,12 @@ import type { AddressInfo } from 'node:net'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 
 vi.mock('./services/reviews', () => ({
-  NOTE_TYPES: ['event', 'learn', 'next'],
-  NOTE_KINDS: ['party', 'work', 'family', 'outing', 'personal', 'dev'],
   listNotes: vi.fn().mockResolvedValue([]),
   addNote: vi.fn(async (_y: number, _m: number, input: object) => ({ id: 'n1', ...input })),
   deleteNote: vi.fn().mockResolvedValue('deleted'),
 }))
 
 vi.mock('./services/goals', () => ({
-  MAX_GOALS_PER_YEAR: 20,
   listGoals: vi.fn().mockResolvedValue([]),
   addGoal: vi.fn(),
   updateGoal: vi.fn(),

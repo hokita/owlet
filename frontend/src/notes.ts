@@ -1,7 +1,7 @@
-export const NOTE_TYPES = ['event', 'learn', 'next'] as const
+import type { NOTE_KINDS, NOTE_TYPES } from './domain'
+
 export type NoteType = (typeof NOTE_TYPES)[number]
 
-export const NOTE_KINDS = ['party', 'work', 'family', 'outing', 'personal', 'dev'] as const
 export type NoteKind = (typeof NOTE_KINDS)[number]
 
 export const KINDS: Record<NoteKind, { label: string }> = {

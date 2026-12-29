@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { MAX_GOAL_TEXT, goalKey, parseGoalId, parseGoalText, parseGoalUpdate } from './goalInput'
+import { MAX_GOAL_TEXT } from '../domain'
+import { goalKey, parseGoalId, parseGoalText, parseGoalUpdate } from './goalInput'
 
 describe('parseGoalText', () => {
   it('normalizes like note text', () => {

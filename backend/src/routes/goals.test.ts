@@ -4,7 +4,6 @@ import express from 'express'
 import type { RequestHandler } from 'express'
 
 vi.mock('../services/goals', () => ({
-  MAX_GOALS_PER_YEAR: 20,
   listGoals: vi.fn(),
   addGoal: vi.fn(),
   updateGoal: vi.fn(),

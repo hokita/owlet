@@ -1,8 +1,8 @@
 import { useEffect, useId } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
+import { MAX_NOTE_TEXT } from '../domain'
 import { useAutoGrow } from '../useAutoGrow'
 
-const NOTE_MAX = 500
 const COUNTER_FROM = 400
 
 interface NoteTextFieldProps {
@@ -47,7 +47,7 @@ export default function NoteTextField({
         aria-label={label}
         placeholder={placeholder}
         enterKeyHint="enter"
-        maxLength={NOTE_MAX}
+        maxLength={MAX_NOTE_TEXT}
         aria-describedby={showCounter ? counterId : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -56,7 +56,7 @@ export default function NoteTextField({
       />
       {showCounter && (
         <p id={counterId} className="text-right text-xs text-gray-500">
-          {value.length}/{NOTE_MAX}
+          {value.length}/{MAX_NOTE_TEXT}
         </p>
       )}
     </>

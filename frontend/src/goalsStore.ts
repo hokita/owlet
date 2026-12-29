@@ -1,6 +1,7 @@
 import { api } from './api'
 import { errorMessage, isApiStatus } from './apiError'
-import { MAX_GOALS_PER_YEAR, mergeGoals, replaceGoal } from './goals'
+import { MAX_GOALS_PER_YEAR } from './domain'
+import { mergeGoals, replaceGoal } from './goals'
 import type { Goal } from './goals'
 
 const UNDO_MS = 5000

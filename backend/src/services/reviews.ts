@@ -1,11 +1,10 @@
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore'
 import { isNoteKind } from './noteInput'
 import type { NoteUpdate } from './noteInput'
+import type { NOTE_KINDS, NOTE_TYPES } from '../domain'
 
-export const NOTE_TYPES = ['event', 'learn', 'next'] as const
 export type NoteType = (typeof NOTE_TYPES)[number]
 
-export const NOTE_KINDS = ['party', 'work', 'family', 'outing', 'personal', 'dev'] as const
 export type NoteKind = (typeof NOTE_KINDS)[number]
 
 const KIND_RENAMES: ReadonlyMap<unknown, NoteKind> = new Map([['hobby', 'personal']])

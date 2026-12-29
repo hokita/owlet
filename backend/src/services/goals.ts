@@ -1,7 +1,6 @@
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore'
+import { MAX_GOALS_PER_YEAR } from '../domain'
 import { goalKey } from './goalInput'
-
-export const MAX_GOALS_PER_YEAR = 20
 
 export type GoalSource = 'app' | 'api'
 
