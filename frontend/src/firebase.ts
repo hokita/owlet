@@ -11,5 +11,7 @@ const app = initializeApp(firebaseConfig)
 export const auth = getAuth(app)
 
 if (import.meta.env.VITE_USE_AUTH_EMULATOR === 'true') {
-  connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true })
+  const emulatorUrl = import.meta.env.VITE_AUTH_EMULATOR_URL
+  if (!emulatorUrl) throw new Error('VITE_AUTH_EMULATOR_URL is not set')
+  connectAuthEmulator(auth, emulatorUrl, { disableWarnings: true })
 }

@@ -5,12 +5,20 @@
   "scripts": {
     "test": "playwright test",
     "test:servers-stopped": "node scripts/assert-servers-stopped.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "test:ui": "playwright test --ui",
     "report": "playwright show-report"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.48.0",
-    "firebase-tools": "^16.0.1"
+    "@types/node": "^26.6.6",
+    "eslint": "^10.16.0",
+    "firebase-tools": "^16.0.1",
+    "globals": "^17.14.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0"
   },
   "volta": {
     "node": "26.15.1"

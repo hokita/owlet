@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
-import { deleteRow } from '../fixtures/rows'
+import { boxOf, deleteRow } from '../fixtures/rows'
 import { addNote, noteSection, openAddRow } from '../fixtures/notes'
 
 const run = Date.now()
@@ -28,10 +28,10 @@ test('adds a multi-line note and keeps its lines after a reload', async ({ page 
   await expect(edit).toBeVisible()
   expect(await edit.innerText()).toBe(`Trip ${run}\n- day 1\n\n- day 2`)
 
-  const height = (await edit.boundingBox())!.height
+  const height = (await boxOf(edit)).height
   await addNote(page, 'event', `one ${run}`)
   const single = page.getByRole('button', { name: `Edit "one ${run}"` })
-  expect(height).toBeGreaterThan((await single.boundingBox())!.height)
+  expect(height).toBeGreaterThan((await boxOf(single)).height)
 })
 
 test('⌘/Ctrl+Return sends', async ({ page }) => {
@@ -50,9 +50,9 @@ test('the box stops growing at 5 lines', async ({ page }) => {
   const lines = (n: number) => Array.from({ length: n }, (_, i) => `l${i + 1}`)
 
   await input.fill(lines(5).join('\n'))
-  const h5 = (await input.boundingBox())!.height
+  const h5 = (await boxOf(input)).height
   await input.fill(lines(8).join('\n'))
-  const h8 = (await input.boundingBox())!.height
+  const h8 = (await boxOf(input)).height
   expect(h8).toBe(h5)
   expect(await input.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
 })
@@ -72,8 +72,8 @@ test.describe('at iPhone width', () => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
     const add = noteSection(page, 'next').getByRole('button', { name: 'Add note' })
     await expect(async () => {
-      const addBox = (await add.boundingBox())!
-      const toastBox = (await toast.locator('div').first().boundingBox())!
+      const addBox = await boxOf(add)
+      const toastBox = await boxOf(toast.locator('div').first())
       expect(addBox.y + addBox.height).toBeLessThanOrEqual(toastBox.y)
     }).toPass()
   })
