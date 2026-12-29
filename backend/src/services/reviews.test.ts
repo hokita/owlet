@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const serverTimestamp = { sentinel: 'serverTimestamp' }
 const deleteSentinel = { sentinel: 'delete' }
-const now = { toDate: () => new Date('2026-11-14T01:02:03.000Z') }
 
 const get = vi.fn()
 const orderBy = vi.fn(() => ({ get }))
@@ -30,17 +29,21 @@ function collectionRef(path: string) {
   }
 }
 
-vi.mock('firebase-admin/firestore', () => ({
+vi.mock('firebase-admin/firestore', async (importOriginal) => ({
   getFirestore: () => ({
     collection: collectionRef,
     batch: () => batch,
     runTransaction: (fn: (t: typeof tx) => unknown) => fn(tx),
   }),
   FieldValue: { serverTimestamp: () => serverTimestamp, delete: () => deleteSentinel },
-  Timestamp: { now: () => now },
+  Timestamp: (await importOriginal<typeof import('firebase-admin/firestore')>()).Timestamp,
 }))
 
+import { Timestamp } from 'firebase-admin/firestore'
 import { addNote, deleteNote, listNotes, updateNote } from './reviews'
+
+const now = Timestamp.fromDate(new Date('2026-11-14T01:02:03.000Z'))
+vi.spyOn(Timestamp, 'now').mockReturnValue(now)
 
 describe('listNotes', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -134,7 +137,7 @@ describe('updateNote', () => {
   function stubStored(data: Record<string, unknown> | null) {
     tx.get.mockImplementation(async (ref: { path: string }) => ({
       exists: data !== null && ref.path === path,
-      data: () => data,
+      data: () => data ?? undefined,
     }))
   }
 

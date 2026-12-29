@@ -1,6 +1,7 @@
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore'
 import { MAX_GOALS_PER_YEAR } from '../domain'
 import { goalKey } from './goalInput'
+import { parseStoredGoal } from './storedDocs'
 
 export type GoalSource = 'app' | 'api'
 
@@ -27,18 +28,9 @@ function yearStamp(year: number) {
   return { year, updatedAt: FieldValue.serverTimestamp() }
 }
 
-export function toGoal(id: string, data: FirebaseFirestore.DocumentData): Goal {
-  return {
-    id,
-    text: data.text as string,
-    source: data.source === 'api' ? 'api' : 'app',
-    createdAt: (data.createdAt as Timestamp).toDate().toISOString(),
-  }
-}
-
 export async function listGoals(year: number): Promise<Goal[]> {
   const snap = await goalsRef(year).orderBy('createdAt', 'asc').get()
-  return snap.docs.map((doc) => toGoal(doc.id, doc.data()))
+  return snap.docs.map((doc) => parseStoredGoal(doc.id, doc.data()))
 }
 
 export async function addGoal(
@@ -50,7 +42,7 @@ export async function addGoal(
   return getFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(goals.orderBy('createdAt', 'asc'))
     const same = snap.docs.find((doc) => goalKey(String(doc.get('text'))) === key)
-    if (same) return { status: 'exists', goal: toGoal(same.id, same.data()) }
+    if (same) return { status: 'exists', goal: parseStoredGoal(same.id, same.data()) }
     if (snap.size >= MAX_GOALS_PER_YEAR) return { status: 'full' }
     const ref = goals.doc()
     const createdAt = Timestamp.now()
@@ -71,10 +63,11 @@ export async function updateGoal(
   const ref = goalsRef(year).doc(id)
   return getFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref)
-    if (!snap.exists) return { status: 'not-found' }
+    const stored = snap.data()
+    if (stored === undefined) return { status: 'not-found' }
     tx.update(ref, { text })
     tx.set(yearRef(year), yearStamp(year), { merge: true })
-    return { status: 'updated', goal: toGoal(id, { ...snap.data(), text }) }
+    return { status: 'updated', goal: parseStoredGoal(id, { ...stored, text }) }
   })
 }
 
