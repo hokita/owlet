@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
-import { deleteRow } from '../fixtures/rows'
+import { boxOf, deleteRow } from '../fixtures/rows'
 import { addNote, noteSection, openAddRow } from '../fixtures/notes'
 
 const run = Date.now()
@@ -60,8 +60,8 @@ test.describe('at iPhone width', () => {
     const textEl = page.getByText(text)
     await expect(textEl).toBeVisible()
     const row = page.getByRole('listitem').filter({ has: textEl })
-    const rowBox = (await row.boundingBox())!
-    const buttonBox = (await row.getByRole('button', { name: `Delete "${text}"` }).boundingBox())!
+    const rowBox = await boxOf(row)
+    const buttonBox = await boxOf(row.getByRole('button', { name: `Delete "${text}"` }))
 
     expect(buttonBox.x).toBeGreaterThanOrEqual(rowBox.x)
     expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width)
@@ -122,7 +122,7 @@ for (const [width, columns] of [
     await page.goto('/2005/3')
     const tops = await Promise.all(
       ['Events', 'Learned', 'Next steps'].map(
-        async (name) => (await page.getByRole('region', { name }).boundingBox())!.y
+        async (name) => (await boxOf(page.getByRole('region', { name }))).y
       )
     )
     expect(new Set(tops).size).toBe(columns === 3 ? 1 : 3)
@@ -139,7 +139,7 @@ test.describe('at desktop width', () => {
     await addNote(page, 'event', text)
     await page.mouse.move(0, 0)
     const edit = page.getByRole('button', { name: `Edit "${text}"` })
-    expect((await edit.boundingBox())!.height).toBeLessThan(36)
+    expect((await boxOf(edit)).height).toBeLessThan(36)
 
     const del = page.getByRole('button', { name: `Delete "${text}"` })
     expect(await del.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none')
@@ -154,7 +154,7 @@ test.describe('at desktop width', () => {
     await signIn(page)
     await page.goto('/2005/4')
     const x = async (name: string, role: 'button' | 'link' | 'region') =>
-      (await page.getByRole(role, { name }).boundingBox())!.x
+      (await boxOf(page.getByRole(role, { name }))).x
     const events = await x('Events', 'region')
     const appName = await page.getByRole('banner').getByText('owlet', { exact: true }).boundingBox()
     if (!appName) throw new Error('the app name has no box')
