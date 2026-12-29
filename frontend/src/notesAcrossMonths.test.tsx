@@ -26,6 +26,7 @@ vi.mock('./firebase', () => ({ auth: { name: 'auth' } }))
 vi.mock('./api', () => ({ api: mockApi }))
 vi.mock('./useKeyboardInset', () => ({ useKeyboardInset: () => 0 }))
 
+import { ApiError } from './apiError'
 import App from './App'
 import type { Note } from './notes'
 import type { YearMonth } from './month'
@@ -180,7 +181,7 @@ describe('notes across months', () => {
     moveTripToDecember()
 
     await next('December 2026')
-    await save.reject(new Error('API error: 500'))
+    await save.reject(new ApiError(500))
     await previous('November 2026')
     expect(eventTexts()).toEqual(['Trip', 'Run'])
     expect(screen.getByRole('alert')).toHaveTextContent('Could not save: API error: 500')
@@ -215,7 +216,7 @@ describe('notes across months', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip"' }))
 
     await next('December 2026')
-    await deletion.reject(new Error('API error: 500'))
+    await deletion.reject(new ApiError(500))
     await previous('November 2026')
     expect(eventTexts()).toEqual(['Trip', 'Run'])
     expect(screen.getByRole('alert')).toHaveTextContent('Could not delete: API error: 500')

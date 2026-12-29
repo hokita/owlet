@@ -6,6 +6,7 @@ const { mockApi } = vi.hoisted(() => ({
 }))
 vi.mock('../api', () => ({ api: mockApi }))
 
+import { ApiError } from '../apiError'
 import GoalsPanel from './GoalsPanel'
 import GoalsProvider from '../GoalsProvider'
 import type { Goal } from '../goals'
@@ -109,7 +110,7 @@ describe('GoalsPanel', () => {
   })
 
   it('shows a load error with Retry', async () => {
-    mockApi.getGoals.mockRejectedValueOnce(new Error('API error: 500'))
+    mockApi.getGoals.mockRejectedValueOnce(new ApiError(500))
     render(<GoalsPanel year={2027} />, { wrapper: GoalsProvider })
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load 2027 goals.")
     mockApi.getGoals.mockResolvedValue({ year: 2027, goals: [run] })
@@ -173,7 +174,7 @@ describe('GoalsPanel', () => {
     it('keeps the text and shows why when adding fails', async () => {
       await renderLoaded([run])
       const box = openAdd()
-      mockApi.addGoal.mockRejectedValue(new Error('API error: 409'))
+      mockApi.addGoal.mockRejectedValue(new ApiError(409))
       fireEvent.change(box, { target: { value: 'One more' } })
       fireEvent.click(screen.getByRole('button', { name: 'Add goal' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(

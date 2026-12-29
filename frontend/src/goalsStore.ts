@@ -1,4 +1,5 @@
 import { api } from './api'
+import { errorMessage, isApiStatus } from './apiError'
 import { MAX_GOALS_PER_YEAR, mergeGoals, replaceGoal } from './goals'
 import type { Goal } from './goals'
 
@@ -99,10 +100,10 @@ function createYearGoalsStore(year: number): YearGoalsStore {
     const work = api
       .deleteGoal(year, id)
       .then(() => touch(id))
-      .catch((e: Error) => {
+      .catch((e: unknown) => {
         setGoals((goals) => mergeGoals(goals, [current.goal]))
         touch(id)
-        set({ error: `Could not delete: ${e.message}` })
+        set({ error: `Could not delete: ${errorMessage(e)}` })
       })
       .finally(() => sendingDeletes.delete(id))
     return track(id, work)
@@ -145,12 +146,10 @@ function createYearGoalsStore(year: number): YearGoalsStore {
       setGoals((goals) => mergeGoals(goals, [goal]))
       set({ error: null })
     } catch (e) {
-      const message = (e as Error).message
       set({
-        error:
-          message === 'API error: 409'
-            ? `Could not add: ${year} already has ${MAX_GOALS_PER_YEAR} goals`
-            : `Could not add: ${message}`,
+        error: isApiStatus(e, 409)
+          ? `Could not add: ${year} already has ${MAX_GOALS_PER_YEAR} goals`
+          : `Could not add: ${errorMessage(e)}`,
       })
       throw e
     }
@@ -169,8 +168,8 @@ function createYearGoalsStore(year: number): YearGoalsStore {
         touch(id)
         set({ error: null })
       })
-      .catch((e: Error) => {
-        if (e.message === 'API error: 404') {
+      .catch((e: unknown) => {
+        if (isApiStatus(e, 404)) {
           setGoals((goals) => goals.filter((g) => g.id !== id))
           touch(id)
           set({ error: 'Could not save: the goal no longer exists' })
@@ -178,7 +177,7 @@ function createYearGoalsStore(year: number): YearGoalsStore {
         }
         setGoals((goals) => replaceGoal(goals, previous))
         touch(id)
-        set({ error: `Could not save: ${e.message}` })
+        set({ error: `Could not save: ${errorMessage(e)}` })
       })
       .finally(() => setSaving(id, false))
     void track(id, work)

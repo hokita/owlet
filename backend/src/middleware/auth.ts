@@ -1,5 +1,9 @@
 import type { Request, Response, NextFunction } from 'express'
-import { getAuth } from 'firebase-admin/auth'
+import { FirebaseAuthError, getAuth } from 'firebase-admin/auth'
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
 
 function allowedEmails(): Set<string> {
   return new Set(
@@ -37,8 +41,10 @@ export async function authMiddleware(
     }
     next()
   } catch (err) {
-    const e = err as { code?: string; message?: string }
-    console.warn('verifyIdToken failed:', e.code ?? e.message)
+    console.warn(
+      'verifyIdToken failed:',
+      err instanceof FirebaseAuthError ? err.code : errorText(err)
+    )
     res.status(401).json({ error: 'Invalid token' })
   }
 }

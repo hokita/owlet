@@ -11,6 +11,7 @@ const { mockApi } = vi.hoisted(() => ({
 
 vi.mock('./api', () => ({ api: mockApi }))
 
+import { ApiError } from './apiError'
 import { createNoteStores } from './notesStore'
 import type { NoteStores } from './notesStore'
 import type { NoteUpdate } from './api'
@@ -157,7 +158,7 @@ class Simulation {
   }
 
   fail(req: Request, status: number) {
-    req.outcome = { ok: false, error: new Error(`API error: ${status}`) }
+    req.outcome = { ok: false, error: new ApiError(status) }
   }
 
   commit(req: Request) {
