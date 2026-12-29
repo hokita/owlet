@@ -2,14 +2,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { signOut } from 'firebase/auth'
 import { Bot } from 'lucide-react'
 import { auth } from '../firebase'
-import type { NoteUpdate } from '../api'
 import { formatMonth, formatShortMonth, shiftMonth } from '../month'
 import type { YearMonth } from '../month'
-import type { Note, NoteKind, NoteType } from '../notes'
+import type { Note, NoteType } from '../notes'
 import AddNoteForm from '../components/AddNoteForm'
 import EditNoteForm from '../components/EditNoteForm'
-import ErrorAlert from '../components/ErrorAlert'
-import LoadErrorAlert from '../components/LoadErrorAlert'
+import BottomToast from '../components/BottomToast'
+import MonthAlerts from '../components/MonthAlerts'
 import { editDraftFor } from '../editDraft'
 import type { EditDraft } from '../editDraft'
 import NoteRow from '../components/NoteRow'
@@ -27,6 +26,9 @@ import { usePullToRefresh } from '../usePullToRefresh'
 import { useRefreshOnReturn } from '../useRefreshOnReturn'
 import { useManualRefresh } from '../useManualRefresh'
 import { useSectionAdds } from '../useSectionAdds'
+import { useNotice } from '../useNotice'
+import { buildNoteUpdate, isSameMonth } from '../noteUpdate'
+import type { NoteEdit } from '../noteUpdate'
 
 const NOTICE_MS = 5000
 
@@ -58,8 +60,7 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
   const sectionAdds = useSectionAdds(store.add)
   const returnFocusTo = useRef<string | null>(null)
   const addButtons = useRef<Partial<Record<NoteType, HTMLButtonElement | null>>>({})
-  const [notice, setNotice] = useState<string | null>(null)
-  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const { notice, show: showNotice, clear: clearNotice } = useNotice(NOTICE_MS)
   const keyboardInset = useKeyboardInset()
   const lastLoadStartedAt = useRef(0)
   const mounted = useRef(true)
@@ -71,7 +72,6 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
     mounted.current = true
     return () => {
       mounted.current = false
-      if (noticeTimer.current) clearTimeout(noticeTimer.current)
     }
   }, [])
 
@@ -95,12 +95,6 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
 
   const pull = usePullToRefresh(mainRef, { onRefresh: refresh, enabled: loaded, refreshing })
 
-  function showNotice(message: string) {
-    if (noticeTimer.current) clearTimeout(noticeTimer.current)
-    setNotice(message)
-    noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS)
-  }
-
   function closeAdd(type: NoteType) {
     sectionAdds.clear(type)
     setOpen(null)
@@ -117,20 +111,13 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
     button.focus()
   }
 
-  function handleSave(
-    editing: Note,
-    input: { type: NoteType; text: string; kind: NoteKind | null; month: YearMonth }
-  ) {
-    const moving = input.month.year !== month.year || input.month.month !== month.month
-    const update: NoteUpdate = {}
-    if (input.type !== editing.type) update.type = input.type
-    if (input.text !== editing.text) update.text = input.text
-    if (input.kind !== (editing.kind ?? null)) update.kind = input.kind
-    if (moving) update.moveTo = input.month
-    if (Object.keys(update).length === 0) {
+  function handleSave(editing: Note, input: NoteEdit) {
+    const update = buildNoteUpdate(editing, input, month)
+    if (!update) {
       closeEditor(editing)
       return
     }
+    const moving = !isSameMonth(input.month, month)
     addButtons.current[moving ? editing.type : input.type]?.focus()
     setOpen(null)
 
@@ -144,8 +131,7 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
   function handleDelete(note: Note) {
     if (savingIds.has(note.id)) return
     store.remove(note)
-    if (noticeTimer.current) clearTimeout(noticeTimer.current)
-    setNotice(null)
+    clearNotice()
   }
 
   async function handleSignOut() {
@@ -195,17 +181,13 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
       <main ref={mainRef} className={`mx-auto ${PAGE_WIDTH} px-4 pt-4 pb-24`}>
         <PullIndicator distance={pull.distance} state={pull.state} />
 
-        {loadError && (
-          <LoadErrorAlert
-            className="mb-4"
-            message={<>Couldn&apos;t load notes for {formatMonth(month)}.</>}
-            onRetry={() => void store.refresh()}
-          />
-        )}
-
-        {refreshError && <ErrorAlert className="mb-4" message={refreshError} />}
-
-        {error && <ErrorAlert className="mb-4" message={error} />}
+        <MonthAlerts
+          month={month}
+          loadError={loadError}
+          refreshError={refreshError}
+          error={error}
+          onRetry={() => void store.refresh()}
+        />
 
         {loaded && sources.line && (
           <p className="mb-4 flex items-center gap-2 text-sm text-gray-500">
@@ -264,11 +246,7 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
       </main>
 
       {(pendingDelete || notice) && (
-        <div
-          role="status"
-          style={{ bottom: keyboardInset }}
-          className="fixed inset-x-0 z-20 flex justify-center px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
-        >
+        <BottomToast bottom={keyboardInset}>
           {pendingDelete ? (
             <div className="flex items-center gap-4 rounded-full bg-gray-900 py-1 pr-1 pl-5 text-sm text-white shadow-lg">
               <span>Deleted</span>
@@ -285,7 +263,7 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
               {notice}
             </div>
           )}
-        </div>
+        </BottomToast>
       )}
     </div>
   )
