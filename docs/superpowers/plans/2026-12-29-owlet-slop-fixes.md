@@ -273,7 +273,7 @@ Part of C4 and C19. Size M.
   - `frontend/src/components/MonthAlerts.tsx`: load error, refresh error and error, using P6's `LoadErrorAlert`/`ErrorAlert`
   - `frontend/src/components/BottomToast.tsx`: the fixed `role="status"` region, children rendered as the pill
   - `frontend/src/noteUpdate.test.ts`, `frontend/src/useNotice.test.ts`
-- Modify: `frontend/src/pages/MonthPage.tsx`. Target: `MonthPage` under 150 lines, no function over 40 except the JSX return.
+- Modify: `frontend/src/pages/MonthPage.tsx`. Target: `MonthPage` under 150 lines, no function over 40 except the JSX return. Result on 2026-12-30: `MonthPage` went from 241 to 217 lines (131 → 115 before the JSX return, 110 → 102 in it), and every inner function is under 40; t16 accepted this, and the remaining size is outside P8.
 - Split: `MonthPage.test.tsx` (1421 lines) into `MonthPage.test.tsx` (render, navigation), `MonthPage.edit.test.tsx` and `MonthPage.add.test.tsx`, moving `describe` blocks unchanged.
 
 - [ ] **Step 1: Write the failing tests.**

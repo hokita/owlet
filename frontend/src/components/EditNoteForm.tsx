@@ -2,20 +2,19 @@ import { useRef } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import type { EditDraft } from '../editDraft'
 import { MONTH_INPUT_MAX, MONTH_INPUT_MIN, parseMonthInput } from '../month'
-import type { YearMonth } from '../month'
 import { NOTE_TYPES } from '../domain'
-import type { NoteKind, NoteType } from '../notes'
 import Button from './Button'
 import ChipGroup from './ChipGroup'
 import KindPicker from './KindPicker'
 import NoteTextField from './NoteTextField'
+import type { NoteEdit } from '../noteUpdate'
 
 const TYPE_CHIPS = NOTE_TYPES.map((type) => ({ value: type, label: type }))
 
 interface EditNoteFormProps {
   draft: EditDraft
   onDraftChange: (draft: EditDraft) => void
-  onSave: (input: { type: NoteType; text: string; kind: NoteKind | null; month: YearMonth }) => void
+  onSave: (input: NoteEdit) => void
   onCancel: () => void
 }
 
