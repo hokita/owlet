@@ -313,7 +313,7 @@ Closes C5 and the rest of C4/C19. Size L. Split into two commits; one PR or two,
     - `'isPending is true only for the pending id'`.
 - [ ] **Step 2: Run** → FAIL. **Step 3: Implement both modules; commit.**
 - [ ] **Step 4: Move both stores onto them**, deleting the local copies. Run `notesStore.test.ts`, `notesStore.model.test.ts` (the randomized model test is the safety net), `useYearGoals.test.tsx`, `notesAcrossMonths.test.tsx`, `goalsAcrossViews.test.tsx` and e2e `races.spec.ts`. Expected: PASS with no expectation edited.
-- [ ] **Step 5: Verify** that `createMonthNotesStore` and `createYearGoalsStore` each shrink by at least 40 lines, and that `rg -n "UNDO_MS = " frontend/src` has exactly one hit.
+- [ ] **Step 5: Verify** that `createMonthNotesStore` and `createYearGoalsStore` each shrink by at least 40 lines, and that `rg -n "UNDO_MS = " frontend/src` has exactly one hit. Result on 2026-12-30: `createMonthNotesStore` 316 → 282 lines and `createYearGoalsStore` 184 → 167, short of 40; t16 accepted this, and the remaining size is outside P9.
 - [ ] **Step 6: Commit** `Stores share one version clock and one pending-delete`
 
 ---
