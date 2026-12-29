@@ -295,8 +295,8 @@ Closes C5 and the rest of C4/C19. Size L. Split into two commits; one PR or two,
 **Files:**
 
 - Create:
-  - `frontend/src/versionClock.ts`: `createVersionClock(): { now(): number; stamp(id: string): number; isNewest(id: string, version: number): boolean; begin(id: string): Write; retract(id: string, write: Write): void }`, with `export interface Write { version: number; previous: number | undefined }`
-  - `frontend/src/pendingDelete.ts`: `export const UNDO_MS = 5000` and `createPendingDelete<T extends { id: string }>(options: { flush: (item: T) => Promise<void>; onChange: (item: T | null) => void }): { start(item: T): void; cancel(): T | null; flush(): Promise<void>; isPending(id: string): boolean }`
+  - `frontend/src/versionClock.ts`: `createVersionClock(): { now(): number; stamp(id: string): number; isNewest(id: string, version: number): boolean; begin(id: string): Write; retract(id: string, write: Write): void; observe(id: string, version: number): void }`, with `export interface Write { version: number; previous: number | undefined }`. `observe` was added on 2026-12-30 (decided by t16): the notes store's refresh records the version it saw (`versions.set(id, since)`), and `stamp` would take a newer one
+  - `frontend/src/pendingDelete.ts`: `export const UNDO_MS = 5000` and `createPendingDelete<T extends { id: string }>(options: { flush: (item: T) => Promise<void>; onChange: (item: T | null) => void }): { start(item: T): void; cancel(): T | null; flush(): Promise<void>; isPending(id: string): boolean; replace(item: T): void }`. `replace` was added on 2026-12-30 (decided by t16): a notes refresh swaps in a newer copy of the note waiting to be deleted, keeping its timer, and `start` would flush it
   - `frontend/src/versionClock.test.ts`, `frontend/src/pendingDelete.test.ts`
 - Modify: `frontend/src/notesStore.ts` (`stamp`/`begin`/`newest`/`retract`/`pending`), `frontend/src/goalsStore.ts` (`touch`/`untouchedSince`/`pending`). Goals uses `isNewest` where it used `untouchedSince`, and `stamp` where it used `touch`.
 
@@ -313,7 +313,7 @@ Closes C5 and the rest of C4/C19. Size L. Split into two commits; one PR or two,
     - `'isPending is true only for the pending id'`.
 - [ ] **Step 2: Run** → FAIL. **Step 3: Implement both modules; commit.**
 - [ ] **Step 4: Move both stores onto them**, deleting the local copies. Run `notesStore.test.ts`, `notesStore.model.test.ts` (the randomized model test is the safety net), `useYearGoals.test.tsx`, `notesAcrossMonths.test.tsx`, `goalsAcrossViews.test.tsx` and e2e `races.spec.ts`. Expected: PASS with no expectation edited.
-- [ ] **Step 5: Verify** that `createMonthNotesStore` and `createYearGoalsStore` each shrink by at least 40 lines, and that `rg -n "UNDO_MS = " frontend/src` has exactly one hit.
+- [ ] **Step 5: Verify** that `createMonthNotesStore` and `createYearGoalsStore` each shrink by at least 40 lines, and that `rg -n "UNDO_MS = " frontend/src` has exactly one hit. Result on 2026-12-30: `createMonthNotesStore` 316 → 282 lines and `createYearGoalsStore` 184 → 167, short of 40; t16 accepted this, and the remaining size is outside P9.
 - [ ] **Step 6: Commit** `Stores share one version clock and one pending-delete`
 
 ---

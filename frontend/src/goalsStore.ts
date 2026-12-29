@@ -3,8 +3,8 @@ import { errorMessage, isApiStatus } from './apiError'
 import { MAX_GOALS_PER_YEAR } from './domain'
 import { mergeGoals, replaceGoal } from './goals'
 import type { Goal } from './goals'
-
-const UNDO_MS = 5000
+import { createPendingDelete } from './pendingDelete'
+import { createVersionClock } from './versionClock'
 
 export interface YearGoalsState {
   goals: Goal[]
@@ -41,11 +41,13 @@ function createYearGoalsStore(year: number): YearGoalsStore {
     savingIds: new Set(),
   }
   const listeners = new Set<() => void>()
-  let pending: { goal: Goal; timer: ReturnType<typeof setTimeout> } | null = null
   const sendingDeletes = new Set<string>()
   const settling = new Map<string, Promise<void>>()
-  const changedAt = new Map<string, number>()
-  let clock = 0
+  const clock = createVersionClock()
+  const deletes = createPendingDelete<Goal>({
+    flush: sendDelete,
+    onChange: (goal) => set({ pendingDelete: goal }),
+  })
   let refreshing = false
 
   function set(patch: Partial<YearGoalsState>) {
@@ -64,18 +66,9 @@ function createYearGoalsStore(year: number): YearGoalsStore {
     set({ savingIds: next })
   }
 
-  function touch(id: string) {
-    clock += 1
-    changedAt.set(id, clock)
-  }
-
-  function untouchedSince(id: string, since: number): boolean {
-    return (changedAt.get(id) ?? 0) <= since
-  }
-
   function writable(id: string, since: number): boolean {
-    const settled = pending?.goal.id !== id && !sendingDeletes.has(id) && !state.savingIds.has(id)
-    return settled && untouchedSince(id, since)
+    const settled = !deletes.isPending(id) && !sendingDeletes.has(id) && !state.savingIds.has(id)
+    return settled && clock.isNewest(id, since)
   }
 
   function track(id: string, work: Promise<void>): Promise<void> {
@@ -85,25 +78,17 @@ function createYearGoalsStore(year: number): YearGoalsStore {
     })
   }
 
-  function cancelPending() {
-    if (!pending) return
-    clearTimeout(pending.timer)
-    pending = null
-    set({ pendingDelete: null })
-  }
-
-  function flush(): Promise<void> {
-    const current = pending
-    if (!current) return Promise.resolve()
-    cancelPending()
-    const id = current.goal.id
+  function sendDelete(goal: Goal): Promise<void> {
+    const id = goal.id
     sendingDeletes.add(id)
     const work = api
       .deleteGoal(year, id)
-      .then(() => touch(id))
+      .then(() => {
+        clock.stamp(id)
+      })
       .catch((e: unknown) => {
-        setGoals((goals) => mergeGoals(goals, [current.goal]))
-        touch(id)
+        setGoals((goals) => mergeGoals(goals, [goal]))
+        clock.stamp(id)
         set({ error: `Could not delete: ${errorMessage(e)}` })
       })
       .finally(() => sendingDeletes.delete(id))
@@ -113,7 +98,7 @@ function createYearGoalsStore(year: number): YearGoalsStore {
   async function refresh(): Promise<void> {
     if (refreshing) return
     refreshing = true
-    const since = clock
+    const since = clock.now()
     try {
       const result = await api.getGoals(year)
       const incoming = result.goals.filter((g) => writable(g.id, since))
@@ -128,22 +113,22 @@ function createYearGoalsStore(year: number): YearGoalsStore {
   }
 
   async function post(text: string): Promise<{ goal: Goal; since: number }> {
-    const since = clock
+    const since = clock.now()
     return { goal: await api.addGoal(year, text), since }
   }
 
   async function add(text: string): Promise<void> {
     try {
       let { goal, since } = await post(text)
-      const deletedBeforeAdd = pending?.goal.id === goal.id && untouchedSince(goal.id, since)
+      const deletedBeforeAdd = deletes.isPending(goal.id) && clock.isNewest(goal.id, since)
       if (deletedBeforeAdd) {
-        cancelPending()
+        deletes.cancel()
       } else if (!writable(goal.id, since)) {
         await settling.get(goal.id)
         ;({ goal, since } = await post(text))
         if (!writable(goal.id, since)) return
       }
-      touch(goal.id)
+      clock.stamp(goal.id)
       setGoals((goals) => mergeGoals(goals, [goal]))
       set({ error: null })
     } catch (e) {
@@ -159,25 +144,25 @@ function createYearGoalsStore(year: number): YearGoalsStore {
   function save(id: string, text: string) {
     const previous = state.goals.find((g) => g.id === id)
     if (!previous) return
-    touch(id)
+    clock.stamp(id)
     setGoals((goals) => replaceGoal(goals, { ...previous, text }))
     setSaving(id, true)
     const work = api
       .updateGoal(year, id, text)
       .then((saved) => {
         setGoals((goals) => replaceGoal(goals, saved))
-        touch(id)
+        clock.stamp(id)
         set({ error: null })
       })
       .catch((e: unknown) => {
         if (isApiStatus(e, 404)) {
           setGoals((goals) => goals.filter((g) => g.id !== id))
-          touch(id)
+          clock.stamp(id)
           set({ error: 'Could not save: the goal no longer exists' })
           return
         }
         setGoals((goals) => replaceGoal(goals, previous))
-        touch(id)
+        clock.stamp(id)
         set({ error: `Could not save: ${errorMessage(e)}` })
       })
       .finally(() => setSaving(id, false))
@@ -186,19 +171,17 @@ function createYearGoalsStore(year: number): YearGoalsStore {
 
   function remove(goal: Goal) {
     if (state.savingIds.has(goal.id)) return
-    void flush()
-    touch(goal.id)
+    void deletes.flush()
+    clock.stamp(goal.id)
     setGoals((goals) => goals.filter((g) => g.id !== goal.id))
-    pending = { goal, timer: setTimeout(flush, UNDO_MS) }
-    set({ pendingDelete: goal })
+    deletes.start(goal)
   }
 
   function undo() {
-    const current = pending
-    if (!current) return
-    cancelPending()
-    touch(current.goal.id)
-    setGoals((goals) => mergeGoals(goals, [current.goal]))
+    const goal = deletes.cancel()
+    if (!goal) return
+    clock.stamp(goal.id)
+    setGoals((goals) => mergeGoals(goals, [goal]))
   }
 
   return {
@@ -212,7 +195,7 @@ function createYearGoalsStore(year: number): YearGoalsStore {
     save,
     remove,
     undo,
-    flush,
+    flush: deletes.flush,
   }
 }
 
