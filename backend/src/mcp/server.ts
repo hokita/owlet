@@ -4,13 +4,15 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import { z } from 'zod'
 import {
+  MAX_GOAL_TEXT,
+  MAX_GOALS_PER_YEAR,
+  MAX_NOTE_TEXT,
+  MAX_YEAR,
+  MIN_YEAR,
   NOTE_KINDS,
   NOTE_TYPES,
-  addNote,
-  deleteNote,
-  listNotes,
-  updateNote,
-} from '../services/reviews'
+} from '../domain'
+import { addNote, deleteNote, listNotes, updateNote } from '../services/reviews'
 import {
   parseNoteId,
   parseNoteInput,
@@ -18,17 +20,20 @@ import {
   parseYear,
   parseYearMonth,
 } from '../services/noteInput'
-import { MAX_GOALS_PER_YEAR, addGoal, deleteGoal, listGoals, updateGoal } from '../services/goals'
+import { addGoal, deleteGoal, listGoals, updateGoal } from '../services/goals'
 import { parseGoalId, parseGoalText } from '../services/goalInput'
 import type { RateLimiter } from '../middleware/rateLimit'
 
-const MONTH_ERROR = 'Invalid month: year must be 2000–2100 and month 1–12'
-const YEAR_ERROR = 'Invalid year: must be 2000–2100'
-const GOAL_TEXT_ERROR = 'Invalid text: must be 1–200 characters'
+const YEARS = `${MIN_YEAR}–${MAX_YEAR}`
+const NOTE_TEXT_RANGE = `1–${MAX_NOTE_TEXT} characters`
+const GOAL_TEXT_RANGE = `1–${MAX_GOAL_TEXT} characters`
+const MONTH_ERROR = `Invalid month: year must be ${YEARS} and month 1–12`
+const YEAR_ERROR = `Invalid year: must be ${YEARS}`
+const GOAL_TEXT_ERROR = `Invalid text: must be ${GOAL_TEXT_RANGE}`
 const GOAL_ID = 'The goal id from list_goals'
 const ERRORS = {
   'Invalid type': 'Invalid type: must be event, learn or next',
-  'Invalid text': 'Invalid text: must be 1–500 characters',
+  'Invalid text': `Invalid text: must be ${NOTE_TEXT_RANGE}`,
   'Invalid kind':
     "Invalid kind: must be party, work, family, outing, personal or dev, and only on an event ('hobby' is now 'personal')",
 } as const
@@ -46,11 +51,11 @@ const KIND_GUIDANCE = [
 const kindEnum = () => z.enum(NOTE_KINDS, { error: ERRORS['Invalid kind'] })
 
 const yearMonth = {
-  year: z.number().int().describe('Year, 2000–2100'),
+  year: z.number().int().describe(`Year, ${YEARS}`),
   month: z.number().int().describe('Month, 1–12'),
 }
 
-const goalYear = { year: z.number().int().describe('Year, 2000–2100') }
+const goalYear = { year: z.number().int().describe(`Year, ${YEARS}`) }
 
 function text(value: string): CallToolResult {
   return { content: [{ type: 'text', text: value }] }
@@ -106,7 +111,7 @@ function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): McpServer 
         type: z
           .enum(NOTE_TYPES)
           .describe('event: something that happened; learn: something learned; next: a next step'),
-        text: z.string().describe('1–500 characters; line breaks allowed'),
+        text: z.string().describe(`${NOTE_TEXT_RANGE}; line breaks allowed`),
         kind: kindEnum().optional().describe(KIND_GUIDANCE.join('\n')),
       }),
       annotations: { destructiveHint: false },
@@ -138,7 +143,7 @@ function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): McpServer 
           .enum(NOTE_TYPES)
           .optional()
           .describe('event: something that happened; learn: something learned; next: a next step'),
-        text: z.string().optional().describe('1–500 characters; line breaks allowed'),
+        text: z.string().optional().describe(`${NOTE_TEXT_RANGE}; line breaks allowed`),
         kind: kindEnum()
           .nullable()
           .optional()
@@ -212,7 +217,7 @@ function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): McpServer 
       description: `Add one goal to a year in owlet (at most ${MAX_GOALS_PER_YEAR} a year). Adding text the year already has, ignoring case and surrounding space, returns that goal with status "exists" and adds nothing.`,
       inputSchema: z.object({
         ...goalYear,
-        text: z.string().describe('1–200 characters; one goal per call'),
+        text: z.string().describe(`${GOAL_TEXT_RANGE}; one goal per call`),
       }),
       annotations: { destructiveHint: false, idempotentHint: true },
     },
@@ -236,7 +241,7 @@ function createOwletMcpServer({ limiter }: { limiter: RateLimiter }): McpServer 
       inputSchema: z.object({
         ...goalYear,
         id: z.string().describe(GOAL_ID),
-        text: z.string().describe('1–200 characters'),
+        text: z.string().describe(GOAL_TEXT_RANGE),
       }),
       annotations: { destructiveHint: true, idempotentHint: true },
     },

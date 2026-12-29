@@ -1,10 +1,9 @@
+import { MAX_YEAR, MIN_YEAR } from './domain'
+
 export interface YearMonth {
   year: number
   month: number
 }
-
-const MIN_YEAR = 2000
-const MAX_YEAR = 2100
 
 export const MONTH_INPUT_MIN = `${MIN_YEAR}-01`
 export const MONTH_INPUT_MAX = `${MAX_YEAR}-12`

@@ -4,8 +4,6 @@ import express from 'express'
 import type { RequestHandler } from 'express'
 
 vi.mock('../services/reviews', () => ({
-  NOTE_TYPES: ['event', 'learn', 'next'],
-  NOTE_KINDS: ['party', 'work', 'family', 'outing', 'personal', 'dev'],
   listNotes: vi.fn(),
   addNote: vi.fn(),
   deleteNote: vi.fn(),

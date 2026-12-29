@@ -1,4 +1,5 @@
-import { KINDS, NOTE_KINDS } from '../notes'
+import { NOTE_KINDS } from '../domain'
+import { KINDS } from '../notes'
 import type { NoteKind } from '../notes'
 import { KIND_ICONS } from './kindIcons'
 import ChipGroup from './ChipGroup'

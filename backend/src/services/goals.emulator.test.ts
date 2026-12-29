@@ -1,7 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Timestamp, getFirestore } from 'firebase-admin/firestore'
 import { initFirebase } from '../config/firebase'
-import { MAX_GOALS_PER_YEAR, addGoal, deleteGoal, listGoals, updateGoal } from './goals'
+import { MAX_GOALS_PER_YEAR } from '../domain'
+import { addGoal, deleteGoal, listGoals, updateGoal } from './goals'
 
 const PROJECT_ID = 'demo-owlet-test'
 const ISO_MILLIS = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/

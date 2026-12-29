@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_GOAL_TEXT, goalTextLength, mergeGoals, replaceGoal } from './goals'
+import { MAX_GOAL_TEXT } from './domain'
+import { goalTextLength, mergeGoals, replaceGoal } from './goals'
 import type { Goal } from './goals'
 
 const goal = (id: string, createdAt: string, text = id): Goal => ({

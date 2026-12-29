@@ -1,6 +1,5 @@
+import { MAX_GOAL_TEXT } from '../domain'
 import { normalizeNoteText, parseNoteId } from './noteInput'
-
-export const MAX_GOAL_TEXT = 200
 
 export const parseGoalId = parseNoteId
 

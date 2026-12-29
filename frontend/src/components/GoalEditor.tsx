@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
-import { MAX_GOAL_TEXT, goalTextLength } from '../goals'
+import { MAX_GOAL_TEXT } from '../domain'
+import { goalTextLength } from '../goals'
 import { useAutoGrow } from '../useAutoGrow'
 import Button from './Button'
 
