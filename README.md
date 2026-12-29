@@ -22,6 +22,8 @@ owlet/
 
 ## Local development
 
+Prerequisites: Node 26.15.1 (volta pins it), Java 25 for the Firebase emulators, and the Firebase CLI (`e2e/node_modules/.bin/firebase` after `cd e2e && npm install`, or a global `firebase`).
+
 **1. Start the Firebase emulators (Auth + Firestore)**
 
 ```sh
@@ -68,7 +70,7 @@ Pushing to `main` triggers GitHub Actions, which deploys the backend, frontend, 
 
 ## Agent notes (API token)
 
-Agents (e.g. Muse) use the API token only with the [MCP server](#mcp-muse), which can list, add, edit and delete notes and yearly goals. The REST API accepts only the signed-in app. Tool calls are limited to 30 an hour, and agent notes show an "agent" badge in the app.
+Agents (e.g. Muse) use the API token only with the [MCP server](#mcp-muse), which can list, add, edit and delete notes and yearly goals. The REST API accepts only the signed-in app. Tool calls are rate-limited (see [Rate limit](#mcp-muse)); agent notes are marked in the app.
 
 **One-time setup** (owner, once; nothing here is automated)
 
@@ -124,16 +126,31 @@ It uses the API token above and accepts nothing else (no Firebase sign-in); a mi
 | `update_goal` | `year`, `id`, `text`                                                                                                                                                                               | Marked destructive                                                                                                                                     |
 | `delete_goal` | `year`, `id`                                                                                                                                                                                       | Marked destructive, so the client asks first                                                                                                           |
 
-**Rate limit:** MCP tool calls are limited to 30 an hour. Protocol requests (`initialize`, `tools/list`) aren't counted. Over the limit, a tool call returns a tool error `Rate limit reached: try again in <N> seconds` (HTTP status stays 200).
+**Rate limit:** MCP tool calls are limited to 30 an hour per backend instance. The backend runs up to 2 instances and the count resets when an instance starts, so the effective ceiling is up to 60 an hour. Protocol requests (`initialize`, `tools/list`) aren't counted. Over the limit, a tool call returns a tool error `Rate limit reached: try again in <N> seconds` (HTTP status stays 200).
 
-**Muse setup** (after a deploy): add a custom connector with the URL above and the token as a Bearer header, then try each tool: list this month's notes, add one (it shows in the app with the "agent" badge), delete it (Muse should ask first). If the connector can't send a custom `Authorization` header, it can't connect — OAuth isn't supported.
+**Muse setup** (after a deploy): add a custom connector with the URL above and the token as a Bearer header, then try each tool: list this month's notes, add one (in a month that also has your own notes it gets an "agent" badge; otherwise the line above the sections says it was added by your agent), delete it (Muse should ask first). If the connector can't send a custom `Authorization` header, it can't connect — OAuth isn't supported.
 
 ## Environment variables (backend)
 
-| Variable              | Description                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| `ALLOWED_EMAILS`      | Comma-separated Google account emails allowed to use the app (from Secret Manager in production) |
-| `FIREBASE_PROJECT_ID` | Firebase project ID (`demo-owlet` for local dev)                                                 |
-| `FRONTEND_URL`        | Frontend origin for CORS                                                                         |
-| `PORT`                | Port the backend listens on                                                                      |
-| `OWLET_API_TOKEN`     | Optional. Token agents use for `/mcp` (≥ 43 chars); unset disables `/mcp`                        |
+| Variable                      | Description                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| `ALLOWED_EMAILS`              | Comma-separated Google account emails allowed to use the app (from Secret Manager in production) |
+| `FIREBASE_PROJECT_ID`         | Firebase project ID (`demo-owlet` for local dev)                                                 |
+| `FRONTEND_URL`                | Frontend origin for CORS                                                                         |
+| `PORT`                        | Port the backend listens on                                                                      |
+| `OWLET_API_TOKEN`             | Optional. Token agents use for `/mcp` (≥ 43 chars); unset disables `/mcp`                        |
+| `FIRESTORE_EMULATOR_HOST`     | Local only; the Firestore emulator address                                                       |
+| `FIREBASE_AUTH_EMULATOR_HOST` | Local only; the Auth emulator address                                                            |
+
+## Environment variables (frontend)
+
+| Variable                    | Description                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| `VITE_FIREBASE_API_KEY`     | Firebase web API key (`fake-api-key` with the emulator)                                    |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Firebase Auth domain                                                                       |
+| `VITE_FIREBASE_PROJECT_ID`  | Firebase project ID (`demo-owlet` for local dev)                                           |
+| `VITE_API_URL`              | Backend origin                                                                             |
+| `VITE_USE_AUTH_EMULATOR`    | `true` to sign in through the local Auth emulator                                          |
+| `VITE_E2E`                  | E2e mode only: `true` signs in with the e2e email and password instead of the Google popup |
+| `VITE_E2E_TEST_EMAIL`       | E2e mode only: the e2e user's email                                                        |
+| `VITE_E2E_TEST_PASSWORD`    | E2e mode only: the e2e user's password                                                     |
