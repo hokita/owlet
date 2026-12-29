@@ -5,6 +5,7 @@ export interface PendingDelete<T extends { id: string }> {
   cancel(): T | null
   flush(): Promise<void>
   isPending(id: string): boolean
+  replace(item: T): void
 }
 
 export function createPendingDelete<T extends { id: string }>(options: {
@@ -33,8 +34,15 @@ export function createPendingDelete<T extends { id: string }>(options: {
     options.onChange(item)
   }
 
+  function replace(item: T): void {
+    if (pending?.item.id !== item.id) return
+    pending.item = item
+    options.onChange(item)
+  }
+
   return {
     start,
+    replace,
     cancel,
     flush,
     isPending: (id) => pending?.item.id === id,

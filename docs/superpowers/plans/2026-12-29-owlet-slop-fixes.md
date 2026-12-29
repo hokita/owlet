@@ -295,8 +295,8 @@ Closes C5 and the rest of C4/C19. Size L. Split into two commits; one PR or two,
 **Files:**
 
 - Create:
-  - `frontend/src/versionClock.ts`: `createVersionClock(): { now(): number; stamp(id: string): number; isNewest(id: string, version: number): boolean; begin(id: string): Write; retract(id: string, write: Write): void }`, with `export interface Write { version: number; previous: number | undefined }`
-  - `frontend/src/pendingDelete.ts`: `export const UNDO_MS = 5000` and `createPendingDelete<T extends { id: string }>(options: { flush: (item: T) => Promise<void>; onChange: (item: T | null) => void }): { start(item: T): void; cancel(): T | null; flush(): Promise<void>; isPending(id: string): boolean }`
+  - `frontend/src/versionClock.ts`: `createVersionClock(): { now(): number; stamp(id: string): number; isNewest(id: string, version: number): boolean; begin(id: string): Write; retract(id: string, write: Write): void; observe(id: string, version: number): void }`, with `export interface Write { version: number; previous: number | undefined }`. `observe` was added on 2026-12-30 (decided by t16): the notes store's refresh records the version it saw (`versions.set(id, since)`), and `stamp` would take a newer one
+  - `frontend/src/pendingDelete.ts`: `export const UNDO_MS = 5000` and `createPendingDelete<T extends { id: string }>(options: { flush: (item: T) => Promise<void>; onChange: (item: T | null) => void }): { start(item: T): void; cancel(): T | null; flush(): Promise<void>; isPending(id: string): boolean; replace(item: T): void }`. `replace` was added on 2026-12-30 (decided by t16): a notes refresh swaps in a newer copy of the note waiting to be deleted, keeping its timer, and `start` would flush it
   - `frontend/src/versionClock.test.ts`, `frontend/src/pendingDelete.test.ts`
 - Modify: `frontend/src/notesStore.ts` (`stamp`/`begin`/`newest`/`retract`/`pending`), `frontend/src/goalsStore.ts` (`touch`/`untouchedSince`/`pending`). Goals uses `isNewest` where it used `untouchedSince`, and `stamp` where it used `touch`.
 

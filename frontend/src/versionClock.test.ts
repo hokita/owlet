@@ -27,6 +27,16 @@ describe('createVersionClock', () => {
     expect(clock.isNewest('a', since)).toBe(false)
   })
 
+  it('observe records a seen version without moving the clock', () => {
+    const clock = createVersionClock()
+    const since = clock.now()
+    const write = clock.begin('a')
+    clock.observe('a', since)
+    expect(clock.isNewest('a', since)).toBe(true)
+    expect(clock.isNewest('a', since - 1)).toBe(false)
+    expect(clock.now()).toBe(write.version + 1)
+  })
+
   it('retract restores the previous version', () => {
     const clock = createVersionClock()
     const v1 = clock.stamp('a')

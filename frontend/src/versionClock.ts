@@ -9,6 +9,7 @@ export interface VersionClock {
   isNewest(id: string, version: number): boolean
   begin(id: string): Write
   retract(id: string, write: Write): void
+  observe(id: string, version: number): void
 }
 
 export function createVersionClock(): VersionClock {
@@ -41,5 +42,9 @@ export function createVersionClock(): VersionClock {
     else versions.set(id, write.previous)
   }
 
-  return { now, stamp, isNewest, begin, retract }
+  function observe(id: string, version: number): void {
+    versions.set(id, version)
+  }
+
+  return { now, stamp, isNewest, begin, retract, observe }
 }

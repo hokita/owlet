@@ -68,6 +68,28 @@ describe('createPendingDelete', () => {
     expect(flush).not.toHaveBeenCalled()
   })
 
+  it('replace swaps the pending item and keeps its timer', () => {
+    const { flush, onChange, pending } = setup()
+    const newer: Item = { id: 'a' }
+    pending.start(a)
+    vi.advanceTimersByTime(UNDO_MS - 1)
+    pending.replace(newer)
+    expect(onChange).toHaveBeenLastCalledWith(newer)
+    vi.advanceTimersByTime(1)
+    expect(flush).toHaveBeenCalledExactlyOnceWith(newer)
+  })
+
+  it('replace ignores an item that is not pending', () => {
+    const { flush, onChange, pending } = setup()
+    pending.replace(b)
+    expect(onChange).not.toHaveBeenCalled()
+    pending.start(a)
+    pending.replace(b)
+    expect(onChange).toHaveBeenLastCalledWith(a)
+    vi.advanceTimersByTime(UNDO_MS)
+    expect(flush).toHaveBeenCalledExactlyOnceWith(a)
+  })
+
   it('isPending is true only for the pending id', () => {
     const { pending } = setup()
     expect(pending.isPending('a')).toBe(false)
