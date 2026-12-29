@@ -3,10 +3,12 @@ import request from 'supertest'
 import express from 'express'
 
 const mockVerifyIdToken = vi.fn()
-vi.mock('firebase-admin/auth', () => ({
+vi.mock('firebase-admin/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('firebase-admin/auth')>()),
   getAuth: () => ({ verifyIdToken: mockVerifyIdToken }),
 }))
 
+import { FirebaseAuthError } from 'firebase-admin/auth'
 import { authMiddleware } from './auth'
 
 const app = express()
@@ -38,6 +40,20 @@ describe('authMiddleware', () => {
     expect(res.body).toEqual({ error: 'Invalid token' })
     expect(warnSpy).toHaveBeenCalled()
     expect(JSON.stringify(warnSpy.mock.calls)).not.toContain('bad-token')
+  })
+
+  it('logs the Firebase error code when verifyIdToken rejects', async () => {
+    mockVerifyIdToken.mockRejectedValue(
+      new FirebaseAuthError({ code: 'id-token-expired', message: 'Token expired' })
+    )
+    await request(app).get('/test').set('Authorization', 'Bearer old-token')
+    expect(warnSpy).toHaveBeenCalledWith('verifyIdToken failed:', 'auth/id-token-expired')
+  })
+
+  it('logs the message when verifyIdToken rejects with a plain Error', async () => {
+    mockVerifyIdToken.mockRejectedValue(new Error('socket hang up'))
+    await request(app).get('/test').set('Authorization', 'Bearer some-token')
+    expect(warnSpy).toHaveBeenCalledWith('verifyIdToken failed:', 'socket hang up')
   })
 
   it('returns 401 when email is not in the allowlist', async () => {

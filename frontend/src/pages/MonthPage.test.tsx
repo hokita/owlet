@@ -30,6 +30,7 @@ vi.mock('../api', () => ({ api: mockApi }))
 const { mockKeyboardInset } = vi.hoisted(() => ({ mockKeyboardInset: vi.fn(() => 0) }))
 vi.mock('../useKeyboardInset', () => ({ useKeyboardInset: mockKeyboardInset }))
 
+import { ApiError } from '../apiError'
 import MonthPage from './MonthPage'
 import GoalsProvider from '../GoalsProvider'
 import NotesProvider from '../NotesProvider'
@@ -181,7 +182,7 @@ describe('MonthPage', () => {
   })
 
   it('says in plain words which month failed to load', async () => {
-    mockApi.getReview.mockRejectedValue(new Error('API error: 401'))
+    mockApi.getReview.mockRejectedValue(new ApiError(401))
     render(<MonthPage month={november} onNavigate={vi.fn()} onOpenGoals={vi.fn()} />)
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("Couldn't load notes for November 2026.")
@@ -190,7 +191,7 @@ describe('MonthPage', () => {
   })
 
   it('offers no add row after a failed load, and shows them once Retry loads the month', async () => {
-    mockApi.getReview.mockRejectedValueOnce(new Error('API error: 500'))
+    mockApi.getReview.mockRejectedValueOnce(new ApiError(500))
     render(<MonthPage month={november} onNavigate={vi.fn()} onOpenGoals={vi.fn()} />)
     await screen.findByRole('button', { name: 'Retry' })
     expect(screen.queryByRole('button', { name: /^Add / })).toBeNull()
@@ -375,7 +376,7 @@ describe('MonthPage', () => {
 
   it('shows an error when adding fails', async () => {
     await renderLoaded([])
-    mockApi.addNote.mockRejectedValue(new Error('API error: 500'))
+    mockApi.addNote.mockRejectedValue(new ApiError(500))
     addNote('Read')
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not add: API error: 500')
   })
@@ -474,7 +475,7 @@ describe('MonthPage', () => {
 
     it('keeps the row gone and says so when the note is no longer in the month', async () => {
       await renderLoaded()
-      mockApi.deleteNote.mockRejectedValue(new Error('API error: 404'))
+      mockApi.deleteNote.mockRejectedValue(new ApiError(404))
       vi.useFakeTimers()
       fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip"' }))
       await act(async () => vi.advanceTimersByTime(5000))
@@ -487,7 +488,7 @@ describe('MonthPage', () => {
 
     it('restores the row and shows an error when the delete fails', async () => {
       await renderLoaded()
-      mockApi.deleteNote.mockRejectedValue(new Error('API error: 500'))
+      mockApi.deleteNote.mockRejectedValue(new ApiError(500))
       vi.useFakeTimers()
       fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip"' }))
       await act(async () => vi.advanceTimersByTime(5000))
@@ -605,7 +606,7 @@ describe('MonthPage', () => {
 
     it('a failed refresh keeps the notes and says so', async () => {
       await renderLoaded()
-      mockApi.getReview.mockRejectedValue(new Error('API error: 500'))
+      mockApi.getReview.mockRejectedValue(new ApiError(500))
       pull(200)
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -619,7 +620,7 @@ describe('MonthPage', () => {
 
     it('the next successful refresh clears the failure', async () => {
       await renderLoaded()
-      mockApi.getReview.mockRejectedValue(new Error('API error: 500'))
+      mockApi.getReview.mockRejectedValue(new ApiError(500))
       pull(200)
       await screen.findByRole('alert')
 
@@ -672,7 +673,7 @@ describe('MonthPage', () => {
       let failDelete: () => Promise<void> = async () => {}
       mockApi.deleteNote.mockReturnValue(
         new Promise<void>((_, reject) => {
-          failDelete = () => act(async () => reject(new Error('API error: 500')))
+          failDelete = () => act(async () => reject(new ApiError(500)))
         })
       )
       fireEvent.click(screen.getByRole('button', { name: 'Delete "Trip"' }))
@@ -701,7 +702,7 @@ describe('MonthPage', () => {
 
     it('a delete that fails during a refresh brings the note back', async () => {
       await renderLoaded()
-      mockApi.deleteNote.mockRejectedValue(new Error('API error: 500'))
+      mockApi.deleteNote.mockRejectedValue(new ApiError(500))
       const review = deferReview()
       vi.useFakeTimers()
       pull(200)
@@ -869,7 +870,7 @@ describe('MonthPage', () => {
 
     it('a failed save puts the note back and shows an error', async () => {
       await renderLoaded()
-      mockApi.updateNote.mockRejectedValue(new Error('API error: 500'))
+      mockApi.updateNote.mockRejectedValue(new ApiError(500))
       openEdit('Trip')
       setText('Trip!')
       fireEvent.click(screen.getByRole('button', { name: 'learn' }))
@@ -882,7 +883,7 @@ describe('MonthPage', () => {
 
     it('a failed move puts the note back and shows an error', async () => {
       await renderLoaded()
-      mockApi.updateNote.mockRejectedValue(new Error('API error: 500'))
+      mockApi.updateNote.mockRejectedValue(new ApiError(500))
       openEdit('Trip')
       setMonth('2026-12')
       save()
@@ -895,7 +896,7 @@ describe('MonthPage', () => {
 
     it('a save of a deleted note removes it and says so', async () => {
       await renderLoaded()
-      mockApi.updateNote.mockRejectedValue(new Error('API error: 404'))
+      mockApi.updateNote.mockRejectedValue(new ApiError(404))
       openEdit('Trip')
       setText('Trip!')
       save()
@@ -1286,7 +1287,7 @@ describe('MonthPage', () => {
 
     it('a failed auto-refresh keeps the notes and shows the message', async () => {
       await renderLoaded()
-      mockApi.getReview.mockRejectedValue(new Error('API error: 500'))
+      mockApi.getReview.mockRejectedValue(new ApiError(500))
       advance(31_000)
       returnToApp()
 
@@ -1410,7 +1411,7 @@ describe('MonthPage', () => {
 
     it('puts the previous kind back when the save fails', async () => {
       await renderLoaded([party])
-      mockApi.updateNote.mockRejectedValue(new Error('API error: 500'))
+      mockApi.updateNote.mockRejectedValue(new ApiError(500))
       openEdit('Dinner')
       fireEvent.click(screen.getByRole('button', { name: 'Work' }))
       save()

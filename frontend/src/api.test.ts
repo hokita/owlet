@@ -8,6 +8,7 @@ const mockAuth = vi.hoisted(() => ({
 vi.mock('./firebase', () => ({ auth: mockAuth }))
 
 import { api } from './api'
+import { ApiError, errorMessage } from './apiError'
 
 const mockFetch = vi.fn()
 vi.stubGlobal('fetch', mockFetch)
@@ -46,6 +47,13 @@ describe('api.getReview', () => {
   it('throws on a non-OK response', async () => {
     mockFetch.mockResolvedValue({ ok: false, status: 401 })
     await expect(api.getReview({ year: 2026, month: 11 })).rejects.toThrow('API error: 401')
+  })
+
+  it('throws an ApiError carrying the status', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 503 })
+    const error = await api.getReview({ year: 2026, month: 11 }).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 503, message: 'API error: 503' })
   })
 
   it('throws without calling fetch when signed out', async () => {
@@ -182,5 +190,15 @@ describe('goals', () => {
   it('addGoal throws the status on a full year', async () => {
     respond(409)
     await expect(api.addGoal(2027, 'Run')).rejects.toThrow('API error: 409')
+  })
+})
+
+describe('errorMessage', () => {
+  it("returns an Error's message", () => {
+    expect(errorMessage(new ApiError(500))).toBe('API error: 500')
+  })
+
+  it('stringifies anything else', () => {
+    expect(errorMessage('offline')).toBe('offline')
   })
 })

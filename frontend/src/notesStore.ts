@@ -1,4 +1,5 @@
 import { api } from './api'
+import { errorMessage, isApiStatus } from './apiError'
 import type { NoteUpdate } from './api'
 import { formatMonth } from './month'
 import type { YearMonth } from './month'
@@ -147,16 +148,16 @@ function createMonthNotesStore(
         () => {
           if (newest(id, write.version)) stamp(id)
         },
-        (e: Error) => {
+        (e: unknown) => {
           if (!newest(id, write.version)) return
-          if (e.message === 'API error: 404') {
+          if (isApiStatus(e, 404)) {
             stamp(id)
             set({ error: `Could not delete: the note is no longer in ${formatMonth(month)}` })
             return
           }
           retract(id, write)
           if (entry.restore) put(entry.restore)
-          set({ error: `Could not delete: ${e.message}` })
+          set({ error: `Could not delete: ${errorMessage(e)}` })
         }
       )
       .finally(() => {
@@ -256,7 +257,7 @@ function createMonthNotesStore(
       }
       set({ error: null })
     } catch (e) {
-      set({ error: `Could not add: ${(e as Error).message}` })
+      set({ error: `Could not add: ${errorMessage(e)}` })
       throw e
     }
   }
@@ -296,10 +297,10 @@ function createMonthNotesStore(
           }
           return target ? 'moved' : 'saved'
         },
-        (e: Error): SaveResult => {
+        (e: unknown): SaveResult => {
           arrival?.target.release(id, arrival.reservation)
           if (saving.get(id) !== entry || !newest(id, write.version)) return 'failed'
-          if (e.message === 'API error: 404') {
+          if (isApiStatus(e, 404)) {
             stamp(id)
             without(id)
             set({ error: 'Could not save: the note no longer exists' })
@@ -308,7 +309,7 @@ function createMonthNotesStore(
           retract(id, write)
           if (entry.restore) put(entry.restore)
           else without(id)
-          set({ error: `Could not save: ${e.message}` })
+          set({ error: `Could not save: ${errorMessage(e)}` })
           return 'failed'
         }
       )

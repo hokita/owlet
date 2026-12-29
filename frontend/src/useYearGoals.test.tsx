@@ -6,6 +6,7 @@ const { mockApi } = vi.hoisted(() => ({
 }))
 vi.mock('./api', () => ({ api: mockApi }))
 
+import { ApiError } from './apiError'
 import { useYearGoals } from './useYearGoals'
 import GoalsProvider from './GoalsProvider'
 import type { Goal } from './goals'
@@ -37,7 +38,7 @@ describe('useYearGoals', () => {
   })
 
   it('reports a failed load and retries', async () => {
-    mockApi.getGoals.mockRejectedValueOnce(new Error('API error: 500'))
+    mockApi.getGoals.mockRejectedValueOnce(new ApiError(500))
     const { result } = renderHook(() => useYearGoals(2027), { wrapper: GoalsProvider })
     await waitFor(() => expect(result.current.loadError).toBe(true))
     mockApi.getGoals.mockResolvedValue({ year: 2027, goals: [run] })
@@ -218,7 +219,7 @@ describe('useYearGoals', () => {
       act(() => {
         void result.current.refresh()
       })
-      await act(async () => patch.reject(new Error('API error: 404')))
+      await act(async () => patch.reject(new ApiError(404)))
       await act(async () => get.resolve({ year: 2027, goals: [run, read] }))
       expect(result.current.goals).toEqual([read])
     })
@@ -226,11 +227,20 @@ describe('useYearGoals', () => {
 
   it('explains a full year and rethrows', async () => {
     const { result } = await loaded([run])
-    mockApi.addGoal.mockRejectedValue(new Error('API error: 409'))
+    mockApi.addGoal.mockRejectedValue(new ApiError(409))
     await act(async () => {
       await expect(result.current.add('More')).rejects.toThrow('API error: 409')
     })
     expect(result.current.error).toBe('Could not add: 2027 already has 20 goals')
+  })
+
+  it('treats a plain Error with the 409 text as a generic failure', async () => {
+    const { result } = await loaded([run])
+    mockApi.addGoal.mockRejectedValue(new Error('API error: 409'))
+    await act(async () => {
+      await expect(result.current.add('More')).rejects.toThrow('API error: 409')
+    })
+    expect(result.current.error).toBe('Could not add: API error: 409')
   })
 
   it('saves an edit at once and keeps the server copy', async () => {
@@ -262,7 +272,7 @@ describe('useYearGoals', () => {
     act(() => result.current.save('g1', 'Run more'))
     act(() => result.current.remove({ ...run, text: 'Run more' }))
     act(() => result.current.undo())
-    await act(async () => fail(new Error('API error: 500')))
+    await act(async () => fail(new ApiError(500)))
     expect(result.current.goals).toEqual([run, read])
   })
 
@@ -280,14 +290,14 @@ describe('useYearGoals', () => {
 
   it('clears the saving mark when a save fails', async () => {
     const { result } = await loaded()
-    mockApi.updateGoal.mockRejectedValue(new Error('API error: 500'))
+    mockApi.updateGoal.mockRejectedValue(new ApiError(500))
     await act(async () => result.current.save('g1', 'Run more'))
     expect(result.current.savingIds.has('g1')).toBe(false)
   })
 
   it('puts the old text back when a save fails', async () => {
     const { result } = await loaded()
-    mockApi.updateGoal.mockRejectedValue(new Error('API error: 500'))
+    mockApi.updateGoal.mockRejectedValue(new ApiError(500))
     await act(async () => result.current.save('g1', 'Run more'))
     expect(result.current.goals[0]).toEqual(run)
     expect(result.current.error).toBe('Could not save: API error: 500')
@@ -295,7 +305,7 @@ describe('useYearGoals', () => {
 
   it('drops a goal that no longer exists when saving', async () => {
     const { result } = await loaded()
-    mockApi.updateGoal.mockRejectedValue(new Error('API error: 404'))
+    mockApi.updateGoal.mockRejectedValue(new ApiError(404))
     await act(async () => result.current.save('g1', 'Run more'))
     expect(result.current.goals).toEqual([read])
     expect(result.current.error).toBe('Could not save: the goal no longer exists')
@@ -365,7 +375,7 @@ describe('useYearGoals', () => {
 
     it('restores the goal when the delete fails', async () => {
       const { result } = await loaded()
-      mockApi.deleteGoal.mockRejectedValue(new Error('API error: 500'))
+      mockApi.deleteGoal.mockRejectedValue(new ApiError(500))
       vi.useFakeTimers()
       act(() => result.current.remove(run))
       await act(async () => vi.advanceTimersByTime(5000))

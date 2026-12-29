@@ -76,6 +76,12 @@ export async function addNote(
 
 const FIRESTORE_NOT_FOUND = 5
 
+function isFirestoreNotFound(err: unknown): boolean {
+  return (
+    typeof err === 'object' && err !== null && 'code' in err && err.code === FIRESTORE_NOT_FOUND
+  )
+}
+
 export type DeleteNoteResult = 'deleted' | 'not-found'
 
 export async function deleteNote(
@@ -87,7 +93,7 @@ export async function deleteNote(
     await reviewRef(year, month).collection('notes').doc(id).delete({ exists: true })
     return 'deleted'
   } catch (err) {
-    if ((err as { code?: unknown }).code === FIRESTORE_NOT_FOUND) return 'not-found'
+    if (isFirestoreNotFound(err)) return 'not-found'
     throw err
   }
 }

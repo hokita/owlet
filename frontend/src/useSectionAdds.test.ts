@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from './apiError'
 import { useSectionAdds } from './useSectionAdds'
 
 function deferred() {
@@ -87,7 +88,7 @@ describe('useSectionAdds', () => {
   })
 
   it.each([
-    ['rejects', () => Promise.reject(new Error('API error: 500'))],
+    ['rejects', () => Promise.reject(new ApiError(500))],
     [
       'throws',
       () => {

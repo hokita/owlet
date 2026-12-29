@@ -11,6 +11,7 @@ const { mockApi } = vi.hoisted(() => ({
 
 vi.mock('./api', () => ({ api: mockApi }))
 
+import { ApiError } from './apiError'
 import { createNoteStores } from './notesStore'
 import type { Note } from './notes'
 
@@ -262,6 +263,28 @@ describe('note stores', () => {
     })
   })
 
+  it('treats a save rejected with an ApiError 404 as a note that no longer exists', async () => {
+    const stores = createNoteStores()
+    const store = stores.get(november)
+    await store.refresh()
+    mockApi.updateNote.mockRejectedValue(new ApiError(404))
+
+    expect(await store.save(trip, { text: 'Trip!' })).toBe('failed')
+    expect(store.getState().error).toBe('Could not save: the note no longer exists')
+    expect(store.getState().notes).toEqual([])
+  })
+
+  it('treats a plain Error with the 404 text as a generic failure', async () => {
+    const stores = createNoteStores()
+    const store = stores.get(november)
+    await store.refresh()
+    mockApi.updateNote.mockRejectedValue(new Error('API error: 404'))
+
+    expect(await store.save(trip, { text: 'Trip!' })).toBe('failed')
+    expect(store.getState().error).toBe('Could not save: API error: 404')
+    expect(store.getState().notes).toEqual([trip])
+  })
+
   describe('a load during a write that then fails', () => {
     const renamed = { ...trip, text: 'Trip (Muse)' }
 
@@ -275,7 +298,7 @@ describe('note stores', () => {
 
       mockApi.getReview.mockResolvedValue({ ...november, notes: [renamed] })
       await store.refresh()
-      save.reject(new Error('API error: 500'))
+      save.reject(new ApiError(500))
       expect(await saved).toBe('failed')
       expect(store.getState().notes).toEqual([renamed])
     })
@@ -291,7 +314,7 @@ describe('note stores', () => {
 
       mockApi.getReview.mockResolvedValue({ ...november, notes: [renamed] })
       await store.refresh()
-      deletion.reject(new Error('API error: 500'))
+      deletion.reject(new ApiError(500))
       await sent
       expect(store.getState().notes).toEqual([renamed])
     })
@@ -306,7 +329,7 @@ describe('note stores', () => {
 
       mockApi.getReview.mockResolvedValue({ ...november, notes: [] })
       await store.refresh()
-      save.reject(new Error('API error: 500'))
+      save.reject(new ApiError(500))
       await saved
       expect(store.getState().notes).toEqual([])
     })
@@ -399,7 +422,7 @@ describe('note stores', () => {
 
     it('keeps it there when the first move fails late', async () => {
       const { source, movedAway, first } = await moveBackBeforeFirstAnswer()
-      first.reject(new Error('API error: 500'))
+      first.reject(new ApiError(500))
       await movedAway
 
       expect(source.getState().notes).toEqual([trip])
