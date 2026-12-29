@@ -156,7 +156,9 @@ test.describe('at desktop width', () => {
     const x = async (name: string, role: 'button' | 'link' | 'region') =>
       (await page.getByRole(role, { name }).boundingBox())!.x
     const events = await x('Events', 'region')
-    expect(Math.abs((await x('Previous month', 'button')) - events)).toBeLessThanOrEqual(16)
+    const appName = await page.getByRole('banner').getByText('owlet', { exact: true }).boundingBox()
+    if (!appName) throw new Error('the app name has no box')
+    expect(Math.abs(appName.x - events)).toBeLessThanOrEqual(16)
     const monthTab = await x('April', 'link')
     expect(Math.abs(monthTab - events)).toBeLessThanOrEqual(16)
 
