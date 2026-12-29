@@ -8,6 +8,8 @@ import type { YearMonth } from '../month'
 import type { Note, NoteKind, NoteType } from '../notes'
 import AddNoteForm from '../components/AddNoteForm'
 import EditNoteForm from '../components/EditNoteForm'
+import ErrorAlert from '../components/ErrorAlert'
+import LoadErrorAlert from '../components/LoadErrorAlert'
 import { editDraftFor } from '../editDraft'
 import type { EditDraft } from '../editDraft'
 import NoteRow from '../components/NoteRow'
@@ -194,32 +196,16 @@ export default function MonthPage({ month, onNavigate, onOpenGoals }: MonthPageP
         <PullIndicator distance={pull.distance} state={pull.state} />
 
         {loadError && (
-          <div
-            role="alert"
-            className="mb-4 flex items-center justify-between gap-4 rounded-lg bg-red-50 py-1 pr-1 pl-4 text-sm text-red-700"
-          >
-            <span>Couldn&apos;t load notes for {formatMonth(month)}.</span>
-            <button
-              type="button"
-              onClick={() => void store.refresh()}
-              className="min-h-11 cursor-pointer rounded-lg px-4 font-semibold"
-            >
-              Retry
-            </button>
-          </div>
+          <LoadErrorAlert
+            className="mb-4"
+            message={<>Couldn&apos;t load notes for {formatMonth(month)}.</>}
+            onRetry={() => void store.refresh()}
+          />
         )}
 
-        {refreshError && (
-          <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-            {refreshError}
-          </p>
-        )}
+        {refreshError && <ErrorAlert className="mb-4" message={refreshError} />}
 
-        {error && (
-          <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        {error && <ErrorAlert className="mb-4" message={error} />}
 
         {loaded && sources.line && (
           <p className="mb-4 flex items-center gap-2 text-sm text-gray-500">

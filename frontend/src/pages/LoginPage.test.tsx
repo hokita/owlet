@@ -1,48 +1,30 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const { mockSignInWithPopup, mockSignInWithEmailAndPassword } = vi.hoisted(() => ({
-  mockSignInWithPopup: vi.fn().mockResolvedValue(undefined),
-  mockSignInWithEmailAndPassword: vi.fn().mockResolvedValue(undefined),
+const { mockSignIn } = vi.hoisted(() => ({
+  mockSignIn: vi.fn().mockResolvedValue(undefined),
 }))
 
-vi.mock('firebase/auth', () => ({
-  GoogleAuthProvider: vi.fn(),
-  signInWithPopup: mockSignInWithPopup,
-  signInWithEmailAndPassword: mockSignInWithEmailAndPassword,
-}))
-vi.mock('../firebase', () => ({ auth: {} }))
+vi.mock('../firebase', () => ({ signIn: mockSignIn }))
 
 import LoginPage from './LoginPage'
 
 describe('LoginPage', () => {
   beforeEach(() => vi.clearAllMocks())
-  afterEach(() => vi.unstubAllEnvs())
 
   it('renders the sign-in button', () => {
     render(<LoginPage />)
     expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeInTheDocument()
   })
 
-  it('signs in against the Auth emulator with a fixed test user in e2e mode', async () => {
-    vi.stubEnv('VITE_E2E', 'true')
-    vi.stubEnv('VITE_E2E_TEST_EMAIL', 'e2e@example.com')
-    vi.stubEnv('VITE_E2E_TEST_PASSWORD', 'e2e-test-password-123')
-
+  it('calls signIn when the button is pressed', async () => {
     render(<LoginPage />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }))
-    await waitFor(() =>
-      expect(mockSignInWithEmailAndPassword).toHaveBeenCalledWith(
-        {},
-        'e2e@example.com',
-        'e2e-test-password-123'
-      )
-    )
-    expect(mockSignInWithPopup).not.toHaveBeenCalled()
+    await waitFor(() => expect(mockSignIn).toHaveBeenCalledTimes(1))
   })
 
   it('shows an error message when sign-in fails', async () => {
-    mockSignInWithPopup.mockRejectedValue(new Error('popup blocked'))
+    mockSignIn.mockRejectedValue(new Error('popup blocked'))
     render(<LoginPage />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }))
     expect(await screen.findByText('Sign-in failed.')).toBeInTheDocument()

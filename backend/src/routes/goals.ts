@@ -3,6 +3,7 @@ import type { Request, RequestHandler, Response } from 'express'
 import { addGoal, deleteGoal, listGoals, updateGoal } from '../services/goals'
 import { parseGoalId, parseGoalText, parseGoalUpdate } from '../services/goalInput'
 import { parseYear } from '../services/noteInput'
+import { internalError } from './http'
 
 function yearOf(req: Request, res: Response): number | null {
   const year = parseYear(req.params.year)
@@ -14,11 +15,6 @@ function idOf(req: Request, res: Response): string | null {
   const id = parseGoalId(req.params.id)
   if (id === null) res.status(400).json({ error: 'Invalid id' })
   return id
-}
-
-function internalError(res: Response, message: string, err: unknown) {
-  console.error(message, err)
-  res.status(500).json({ error: 'Internal error' })
 }
 
 export function createGoalsRouter({ userAuth }: { userAuth: RequestHandler }): Router {

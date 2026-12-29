@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express'
 import { FirebaseAuthError, getAuth } from 'firebase-admin/auth'
+import { bearerToken } from './bearerToken'
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
@@ -19,7 +20,7 @@ export async function authMiddleware(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  const token = req.headers.authorization?.split('Bearer ')[1]
+  const token = bearerToken(req)
   if (!token) {
     res.status(401).json({ error: 'Missing token' })
     return

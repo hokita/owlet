@@ -1,15 +1,11 @@
 import { Router } from 'express'
-import type { Request, RequestHandler, Response } from 'express'
+import type { Request, RequestHandler } from 'express'
 import { addNote, deleteNote, listNotes, updateNote } from '../services/reviews'
 import { parseNoteId, parseNoteInput, parseNoteUpdate, parseYearMonth } from '../services/noteInput'
+import { internalError } from './http'
 
 function parseMonth(req: Request) {
   return parseYearMonth(req.params.year, req.params.month)
-}
-
-function internalError(res: Response, message: string, err: unknown) {
-  console.error(message, err)
-  res.status(500).json({ error: 'Internal error' })
 }
 
 export function createReviewsRouter({ userAuth }: { userAuth: RequestHandler }): Router {
