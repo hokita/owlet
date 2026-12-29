@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { Request, Response, NextFunction } from 'express'
+import { bearerToken } from './bearerToken'
 
 const MIN_TOKEN_LENGTH = 43
 
@@ -23,7 +24,7 @@ export function apiTokenMatcher(
 
 export function apiTokenAuth({ matches }: { matches: ((token: string) => boolean) | null }) {
   return (req: Request, res: Response, next: NextFunction) => {
-    const token = req.headers.authorization?.split('Bearer ')[1]
+    const token = bearerToken(req)
     if (!matches || !token || !matches(token)) {
       res.status(401).json({ error: 'Invalid token' })
       return

@@ -1,22 +1,12 @@
 import { useState } from 'react'
-import { GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword } from 'firebase/auth'
-import { auth } from '../firebase'
+import { signIn } from '../firebase'
 
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
 
   async function handleSignIn() {
     try {
-      if (import.meta.env.VITE_E2E === 'true') {
-        await signInWithEmailAndPassword(
-          auth,
-          import.meta.env.VITE_E2E_TEST_EMAIL,
-          import.meta.env.VITE_E2E_TEST_PASSWORD
-        )
-      } else {
-        const provider = new GoogleAuthProvider()
-        await signInWithPopup(auth, provider)
-      }
+      await signIn()
       setError(null)
     } catch {
       setError('Sign-in failed.')

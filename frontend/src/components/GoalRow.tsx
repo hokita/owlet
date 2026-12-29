@@ -1,8 +1,8 @@
 import type { Goal } from '../goals'
-import { useSwipeToDelete } from '../useSwipeToDelete'
-import RowDeleteButton from './RowDeleteButton'
-import SwipeDeleteLayer from './SwipeDeleteLayer'
+import AgentBadge from './AgentBadge'
 import GoalEditor from './GoalEditor'
+import RowDeleteButton from './RowDeleteButton'
+import SwipeRow from './SwipeRow'
 
 interface GoalRowProps {
   goal: Goal
@@ -25,8 +25,6 @@ export default function GoalRow({
   onCancel,
   onDelete,
 }: GoalRowProps) {
-  const swipe = useSwipeToDelete(onDelete, !saving)
-
   if (editing) {
     return (
       <li
@@ -44,49 +42,29 @@ export default function GoalRow({
     )
   }
 
-  function handleEditClick() {
-    if (swipe.dragged()) return
-    onEdit()
-  }
-
   return (
-    <li className="group relative overflow-hidden border-b border-gray-100 last:border-b-0">
-      <SwipeDeleteLayer offset={swipe.offset} />
-      <div
-        data-testid="goal-row-content"
-        {...swipe.handlers}
-        style={{ transform: `translateX(${swipe.offset}px)` }}
-        className={`relative flex min-h-11 items-start gap-2 bg-white px-4 py-2 touch-pan-y ${
-          swipe.offset === 0
-            ? 'transition-transform duration-200 motion-reduce:transition-none'
-            : ''
-        }`}
-      >
-        <button
-          type="button"
-          onClick={handleEditClick}
-          disabled={saving}
-          aria-label={`Edit goal "${goal.text}"`}
-          className="min-w-0 flex-1 cursor-pointer rounded-lg text-left text-base whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-blue-500"
-        >
-          {goal.text}
-        </button>
-        {showSource && goal.source === 'api' && (
-          <span
-            role="img"
-            aria-label="Added by an agent"
-            title="Added by an agent"
-            className="shrink-0 rounded-full bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600"
+    <SwipeRow testId="goal-row-content" enabled={!saving} onDelete={onDelete}>
+      {(dragged) => (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              if (!dragged()) onEdit()
+            }}
+            disabled={saving}
+            aria-label={`Edit goal "${goal.text}"`}
+            className="min-w-0 flex-1 cursor-pointer rounded-lg text-left text-base whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-blue-500"
           >
-            agent
-          </span>
-        )}
-        <RowDeleteButton
-          label={`Delete goal "${goal.text}"`}
-          disabled={saving}
-          onClick={onDelete}
-        />
-      </div>
-    </li>
+            {goal.text}
+          </button>
+          {showSource && goal.source === 'api' && <AgentBadge />}
+          <RowDeleteButton
+            label={`Delete goal "${goal.text}"`}
+            disabled={saving}
+            onClick={onDelete}
+          />
+        </>
+      )}
+    </SwipeRow>
   )
 }
