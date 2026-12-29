@@ -5,8 +5,9 @@ import { formatMonth } from './month'
 import type { YearMonth } from './month'
 import { applyUpdate, mergeNotes, replaceNote } from './notes'
 import type { Note, NoteKind, NoteType } from './notes'
-
-const UNDO_MS = 5000
+import { createPendingDelete } from './pendingDelete'
+import { createVersionClock } from './versionClock'
+import type { Write } from './versionClock'
 
 const REFRESH_FAILED = "Couldn't refresh. Pull to try again."
 
@@ -41,11 +42,6 @@ export interface NoteStores {
   flushAll: () => Promise<void>
 }
 
-interface Write {
-  version: number
-  previous: number | undefined
-}
-
 function sameNote(a: Note | undefined, b: Note): boolean {
   return (
     a !== undefined &&
@@ -72,12 +68,14 @@ function createMonthNotesStore(
     savingIds: new Set(),
   }
   const listeners = new Set<() => void>()
-  let pending: { note: Note; timer: ReturnType<typeof setTimeout> } | null = null
   const sending = new Map<string, { write: Write; restore: Note | null }>()
   const saving = new Map<string, { write: Write; restore: Note | null; moving: boolean }>()
   const incoming = new Map<string, { write: Write; observed?: Note | null; onLanded: () => void }>()
-  const versions = new Map<string, number>()
-  let clock = 0
+  const clock = createVersionClock()
+  const deletes = createPendingDelete<Note>({
+    flush: sendDelete,
+    onChange: (note) => set({ pendingDelete: note }),
+  })
   let refreshing: Promise<void> | null = null
 
   function set(patch: Partial<MonthNotesState>) {
@@ -97,29 +95,8 @@ function createMonthNotesStore(
     setNotes((notes) => mergeNotes(notes, [note]))
   }
 
-  function stamp(id: string): number {
-    clock += 1
-    versions.set(id, clock)
-    return clock
-  }
-
-  function begin(id: string): Write {
-    const previous = versions.get(id)
-    return { version: stamp(id), previous }
-  }
-
-  function newest(id: string, version: number): boolean {
-    return (versions.get(id) ?? 0) <= version
-  }
-
-  function retract(id: string, write: Write) {
-    if (!newest(id, write.version)) return
-    if (write.previous === undefined) versions.delete(id)
-    else versions.set(id, write.previous)
-  }
-
   function settled(id: string): boolean {
-    return pending?.note.id !== id && !sending.has(id) && !saving.has(id) && !incoming.has(id)
+    return !deletes.isPending(id) && !sending.has(id) && !saving.has(id) && !incoming.has(id)
   }
 
   function stopSaving(id: string) {
@@ -127,35 +104,25 @@ function createMonthNotesStore(
     set({ savingIds: new Set(saving.keys()) })
   }
 
-  function cancelPending() {
-    if (!pending) return
-    clearTimeout(pending.timer)
-    pending = null
-    set({ pendingDelete: null })
-  }
-
-  function flush(): Promise<void> {
-    const current = pending
-    if (!current) return Promise.resolve()
-    cancelPending()
-    const id = current.note.id
-    const write = begin(id)
-    const entry = { write, restore: current.note as Note | null }
+  function sendDelete(note: Note): Promise<void> {
+    const id = note.id
+    const write = clock.begin(id)
+    const entry: { write: Write; restore: Note | null } = { write, restore: note }
     sending.set(id, entry)
     return api
       .deleteNote(month, id)
       .then(
         () => {
-          if (newest(id, write.version)) stamp(id)
+          if (clock.isNewest(id, write.version)) clock.stamp(id)
         },
         (e: unknown) => {
-          if (!newest(id, write.version)) return
+          if (!clock.isNewest(id, write.version)) return
           if (isApiStatus(e, 404)) {
-            stamp(id)
+            clock.stamp(id)
             set({ error: `Could not delete: the note is no longer in ${formatMonth(month)}` })
             return
           }
-          retract(id, write)
+          clock.retract(id, write)
           if (entry.restore) put(entry.restore)
           set({ error: `Could not delete: ${errorMessage(e)}` })
         }
@@ -166,14 +133,10 @@ function createMonthNotesStore(
   }
 
   function observe(id: string, seen: Note | null, since: number, notes: Map<string, Note>) {
-    if (pending?.note.id === id) {
-      if (!newest(id, since)) return
-      if (seen) {
-        pending.note = seen
-        set({ pendingDelete: seen })
-      } else {
-        cancelPending()
-      }
+    if (deletes.isPending(id)) {
+      if (!clock.isNewest(id, since)) return
+      if (seen) deletes.replace(seen)
+      else deletes.cancel()
       return
     }
     const arriving = incoming.get(id)
@@ -186,7 +149,7 @@ function createMonthNotesStore(
       incoming.delete(id)
       arriving.onLanded()
       stopSaving(id)
-      stamp(id)
+      clock.stamp(id)
       notes.set(id, seen)
       return
     }
@@ -200,21 +163,20 @@ function createMonthNotesStore(
       if ((saved.write.previous ?? 0) > since) return
       if (seen && !saved.moving && sameNote(notes.get(id), seen)) {
         stopSaving(id)
-        stamp(id)
+        clock.stamp(id)
         return
       }
       saved.restore = seen
       return
     }
-    if (!newest(id, since)) return
+    if (!clock.isNewest(id, since)) return
     if (seen) notes.set(id, seen)
     else notes.delete(id)
-    versions.set(id, since)
+    clock.observe(id, since)
   }
 
   async function load(): Promise<void> {
-    clock += 1
-    const since = clock
+    const since = clock.now()
     if (!state.loaded) set({ loadError: false })
     try {
       const review = await api.getReview(month)
@@ -223,7 +185,7 @@ function createMonthNotesStore(
       const ids = new Set([
         ...notes.keys(),
         ...seen.keys(),
-        ...(pending ? [pending.note.id] : []),
+        ...(state.pendingDelete ? [state.pendingDelete.id] : []),
         ...sending.keys(),
         ...saving.keys(),
         ...incoming.keys(),
@@ -247,12 +209,11 @@ function createMonthNotesStore(
   }
 
   async function add(input: { type: NoteType; text: string; kind?: NoteKind }): Promise<void> {
-    clock += 1
-    const startedAt = clock
+    const startedAt = clock.now()
     try {
       const note = await api.addNote(month, input)
-      if (newest(note.id, startedAt)) {
-        stamp(note.id)
+      if (clock.isNewest(note.id, startedAt)) {
+        clock.stamp(note.id)
         put(note)
       }
       set({ error: null })
@@ -274,14 +235,18 @@ function createMonthNotesStore(
       return Promise.resolve('failed')
     }
     const arrival = target && reservation !== null ? { target, reservation } : null
-    const write = begin(id)
+    const write = clock.begin(id)
     if (moveTo) without(id)
     else setNotes((notes) => replaceNote(notes, applyUpdate(previous, update)))
-    const entry = { write, restore: previous as Note | null, moving: Boolean(moveTo) }
+    const entry: { write: Write; restore: Note | null; moving: boolean } = {
+      write,
+      restore: previous,
+      moving: Boolean(moveTo),
+    }
     function landed() {
       if (saving.get(id) !== entry) return
       stopSaving(id)
-      stamp(id)
+      clock.stamp(id)
     }
     saving.set(id, entry)
     set({ savingIds: new Set(saving.keys()) })
@@ -290,8 +255,8 @@ function createMonthNotesStore(
       .then(
         (saved): SaveResult => {
           arrival?.target.receive(saved, arrival.reservation)
-          if (saving.get(id) === entry && newest(id, write.version)) {
-            stamp(id)
+          if (saving.get(id) === entry && clock.isNewest(id, write.version)) {
+            clock.stamp(id)
             set({ error: null })
             if (!target) setNotes((notes) => replaceNote(notes, saved))
           }
@@ -299,14 +264,14 @@ function createMonthNotesStore(
         },
         (e: unknown): SaveResult => {
           arrival?.target.release(id, arrival.reservation)
-          if (saving.get(id) !== entry || !newest(id, write.version)) return 'failed'
+          if (saving.get(id) !== entry || !clock.isNewest(id, write.version)) return 'failed'
           if (isApiStatus(e, 404)) {
-            stamp(id)
+            clock.stamp(id)
             without(id)
             set({ error: 'Could not save: the note no longer exists' })
             return 'failed'
           }
-          retract(id, write)
+          clock.retract(id, write)
           if (entry.restore) put(entry.restore)
           else without(id)
           set({ error: `Could not save: ${errorMessage(e)}` })
@@ -320,22 +285,19 @@ function createMonthNotesStore(
 
   function remove(note: Note) {
     if (!settled(note.id)) return
-    void flush()
+    void deletes.flush()
     without(note.id)
-    pending = { note, timer: setTimeout(flush, UNDO_MS) }
-    set({ pendingDelete: note })
+    deletes.start(note)
   }
 
   function undo() {
-    const current = pending
-    if (!current) return
-    cancelPending()
-    put(current.note)
+    const note = deletes.cancel()
+    if (note) put(note)
   }
 
   function reserve(id: string, onLanded: () => void): number | null {
     if (!settled(id)) return null
-    const write = begin(id)
+    const write = clock.begin(id)
     incoming.set(id, { write, onLanded })
     return write.version
   }
@@ -343,8 +305,8 @@ function createMonthNotesStore(
   function receive(note: Note, version: number) {
     if (incoming.get(note.id)?.write.version !== version) return
     incoming.delete(note.id)
-    if (!newest(note.id, version)) return
-    stamp(note.id)
+    if (!clock.isNewest(note.id, version)) return
+    clock.stamp(note.id)
     stopSaving(note.id)
     put(note)
   }
@@ -353,7 +315,7 @@ function createMonthNotesStore(
     const arriving = incoming.get(id)
     if (arriving?.write.version !== version) return
     incoming.delete(id)
-    retract(id, arriving.write)
+    clock.retract(id, arriving.write)
     if (arriving.observed === null) without(id)
   }
 
@@ -368,7 +330,7 @@ function createMonthNotesStore(
     save,
     remove,
     undo,
-    flush,
+    flush: deletes.flush,
     reserve,
     receive,
     release,
