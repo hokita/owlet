@@ -62,7 +62,7 @@ Locally, sign-in goes through the Auth emulator's fake identity picker, so use t
 
 ## Deploy
 
-Pushing to `main` triggers GitHub Actions, which deploys the backend, frontend, and Firestore rules.
+Pushing to `main` runs CI; once every CI job passes it deploys whichever of the backend, frontend and Firestore rules changed.
 
 - Frontend: https://owlet-c659da.web.app
 - Backend: https://owlet-backend-185845390027.asia-northeast1.run.app
